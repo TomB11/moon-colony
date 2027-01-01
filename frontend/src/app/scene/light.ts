@@ -11,6 +11,10 @@ export function addLight(renderer: THREE.WebGLRenderer, scene: THREE.Scene): THR
   const sun = new THREE.DirectionalLight(SUNLIGHT, 4.6);
   sun.position.copy(SUN_DIRECTION).multiplyScalar(42);
   scene.add(sun, new THREE.HemisphereLight(0xc4d4ea, 0x6e675c, 0.5));
+  // Light thrown back by the sunlit ground, so the shaded side of a house can be seen too.
+  const bounce = new THREE.DirectionalLight(0xd5dbe6, 1.1);
+  bounce.position.set(-0.7, 0.45, -0.6);
+  scene.add(bounce);
   scene.environment = reflections(renderer);
   scene.environmentIntensity = 0.55;
   return sun;

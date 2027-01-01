@@ -43,14 +43,7 @@
 </ul>
 
 <div class="menu">
-  @if (askingNew()) {
-  <div class="caption ask" role="alertdialog" [attr.aria-label]="texts.get('newColony')">
-    <p>{{ texts.get('newColonySure') }}</p>
-    <button type="button" class="action main" (click)="startAgain()">{{ texts.get('yes') }}</button>
-    <button type="button" class="action" (click)="askingNew.set(false)">{{ texts.get('no') }}</button>
-  </div>
-  }
-  <button type="button" class="small" (click)="askingNew.set(!askingNew())">{{ texts.get('newColony') }}</button>
+  <button type="button" class="small" (click)="store.openMenu()">{{ texts.get('menu') }}</button>
   <button
     type="button"
     class="small"

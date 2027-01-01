@@ -37,6 +37,8 @@ export class Landing {
   private readonly animateHall: (time: number) => void;
   private time = 0;
   private told = false;
+  /** Waits at the first picture, the bare Moon with the Earth, until the game starts. */
+  held = false;
 
   constructor(
     private readonly dome: Dome,
@@ -53,6 +55,9 @@ export class Landing {
   }
 
   update(delta: number): void {
+    if (this.held) {
+      return;
+    }
     this.time = Math.min(LANDING_TIME, this.time + delta);
     this.pose();
     if (this.time >= LANDING_TIME && !this.told) {

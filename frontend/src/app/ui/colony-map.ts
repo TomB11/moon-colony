@@ -107,6 +107,12 @@ export class ColonyMap {
     inject(DestroyRef).onDestroy(() => this.scene()?.dispose());
 
     effect(() => {
+      const scene = this.scene();
+      if (this.store.game()) {
+        scene?.showMenu(this.store.menu(), !this.store.colony());
+      }
+    });
+    effect(() => {
       const colony = this.store.colony();
       if (colony && !this.store.landing()) {
         const powered = colony.stats.electricity.balance >= 0;
@@ -116,8 +122,8 @@ export class ColonyMap {
     effect(() => {
       const colony = this.store.colony();
       const blueprint = this.store.blueprint();
-      const landing = this.store.landing();
-      const plot = landing ? null : (this.pointedPlot() ?? (blueprint ? null : this.store.selectedPlot()));
+      const watching = this.store.landing() || this.store.menu();
+      const plot = watching ? null : (this.pointedPlot() ?? (blueprint ? null : this.store.selectedPlot()));
       const allowed = !!colony && !!blueprint && !!plot && colony.money >= blueprint.cost && !buildingAt(colony, plot);
       this.scene()?.showCursor(plot, blueprint?.id ?? null, allowed);
     });
@@ -142,7 +148,7 @@ export class ColonyMap {
   }
 
   private use(plot: Plot): void {
-    if (!this.store.expanding() && !this.store.landing()) {
+    if (!this.store.expanding() && !this.store.landing() && !this.store.menu()) {
       void this.store.usePlot(plot);
     }
   }
