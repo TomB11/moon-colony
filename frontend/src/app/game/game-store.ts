@@ -20,6 +20,8 @@ export class GameStore {
   /** True while the dome is growing; time stands still so the player can watch. */
   readonly expanding = signal(false);
 
+  /** True while the start menu is open; time stands still. */
+  readonly menu = signal(true);
   /** True while a new game opens with the landing; the first day starts after it. */
   readonly landing = signal(false);
 
@@ -41,19 +43,38 @@ export class GameStore {
     return this.game()?.buildings.find((b) => b.id === id);
   }
 
+  /** Loads the game and the saved colony, if there is one, and waits in the menu. */
   async start(): Promise<void> {
     await this.enqueue(async () => {
-      this.game.set(await this.api.game());
+      const game = await this.api.game();
       const id = localStorage.getItem(STORAGE_KEY);
-      await (id ? this.loadOrCreate(id) : this.create());
+      this.colony.set(id ? await this.loadSaved(id) : null);
+      this.game.set(game);
     });
+  }
+
+  /** Starts a new colony, which opens with the landing. */
+  async newGame(): Promise<void> {
+    await this.enqueue(async () => {
+      const colony = await this.api.create();
+      localStorage.setItem(STORAGE_KEY, colony.id);
+      this.chooseBlueprint(null);
+      this.expanding.set(false);
+      this.speed.set(1);
+      this.landing.set(true);
+      this.menu.set(false);
+      this.colony.set(colony);
+    });
+  }
+
+  continueGame(): void {
+    this.menu.set(false);
     this.scheduleDay();
   }
 
-  async newColony(): Promise<void> {
-    await this.enqueue(async () => {
-      await this.create();
-    });
+  openMenu(): void {
+    this.chooseBlueprint(null);
+    this.menu.set(true);
     this.scheduleDay();
   }
 
@@ -109,14 +130,22 @@ export class GameStore {
 
   async reconnect(): Promise<void> {
     this.offline.set(false);
-    await (this.colony() ? this.nextDay() : this.start());
+    await (this.game() ? this.nextDay() : this.start());
   }
 
   /** Starts the wait for the next day again, or stops it when time should stand still. Called whenever something changes how long it should be. */
   scheduleDay(): void {
     clearTimeout(this.clock);
     const game = this.game();
-    if (!game || !this.speed() || this.offline() || this.expanding() || this.landing() || document.hidden) {
+    if (
+      !game ||
+      !this.speed() ||
+      this.offline() ||
+      this.menu() ||
+      this.expanding() ||
+      this.landing() ||
+      document.hidden
+    ) {
       return;
     }
     this.clock = setTimeout(() => this.nextDay(), (game.secondsPerDay * 1000) / this.speed());
@@ -156,27 +185,13 @@ export class GameStore {
     }
   }
 
-  private open(colony: Colony): void {
-    localStorage.setItem(STORAGE_KEY, colony.id);
-    this.colony.set(colony);
-  }
-
-  private async create(): Promise<void> {
-    const colony = await this.api.create();
-    this.blueprint.set(null);
-    this.selectedPlot.set(null);
-    this.expanding.set(false);
-    this.speed.set(1);
-    this.landing.set(true);
-    this.open(colony);
-  }
-
-  private async loadOrCreate(id: string): Promise<void> {
+  /** The saved colony, or null when the server no longer has it. */
+  private async loadSaved(id: string): Promise<Colony | null> {
     try {
-      this.open(await this.api.load(id));
+      return await this.api.load(id);
     } catch (error) {
       if (error instanceof HttpErrorResponse && (error.status === 404 || error.status === 400)) {
-        return this.create();
+        return null;
       }
       throw error;
     }

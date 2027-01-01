@@ -36,18 +36,21 @@ describe('GameStore', () => {
   /** A new game whose landing has been watched. */
   const startPlaying = async () => {
     await store.start();
+    await store.newGame();
     store.landingShown();
   };
   afterEach(() => vi.useRealTimers());
 
-  it('opens the saved colony, or a new one when it is gone', async () => {
+  it('waits in the menu with the saved colony, and without one when it is gone', async () => {
     localStorage.setItem('moon-colony.colony-id', 'moon');
     await store.start();
+    expect(store.menu()).toBe(true);
     expect(store.colony()?.day).toBe(7);
 
     api.load.mockRejectedValueOnce(refusal(404));
     await store.start();
-    expect(store.colony()?.day).toBe(0);
+    expect(store.colony()).toBeNull();
+    expect(api.create).not.toHaveBeenCalled();
   });
 
   it('runs days at the chosen speed and stops on pause', async () => {
@@ -64,21 +67,28 @@ describe('GameStore', () => {
 
   it('opens a new game with the landing and starts the first day after it', async () => {
     await store.start();
+    await store.newGame();
+    expect(store.menu()).toBe(false);
     expect(store.landing()).toBe(true);
     await vi.advanceTimersByTimeAsync(20000);
     expect(api.advanceDay).not.toHaveBeenCalled();
     store.landingShown();
     await vi.advanceTimersByTimeAsync(5000);
     expect(store.colony()?.day).toBe(1);
-
-    await store.newColony();
-    expect(store.landing()).toBe(true);
   });
 
-  it('shows no landing for a saved colony', async () => {
+  it('continues a saved colony without the landing, and stops time in the menu', async () => {
     localStorage.setItem('moon-colony.colony-id', 'moon');
     await store.start();
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(store.colony()?.day).toBe(7);
+    store.continueGame();
     expect(store.landing()).toBe(false);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(store.colony()?.day).toBe(8);
+    store.openMenu();
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(store.colony()?.day).toBe(8);
   });
 
   it('shows a refusal for a moment and keeps playing', async () => {

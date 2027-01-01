@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { GameStore } from '../game/game-store';
 import { TextKey, Texts } from '../game/texts';
 import { Icon, IconName } from './icon';
@@ -24,7 +24,6 @@ interface Gauge {
 export class Hud {
   protected readonly store = inject(GameStore);
   protected readonly texts = inject(Texts);
-  protected readonly askingNew = signal(false);
 
   protected readonly gauges = computed<Gauge[]>(() => {
     const colony = this.store.colony();
@@ -66,9 +65,4 @@ export class Hud {
       },
     ];
   });
-
-  protected startAgain(): void {
-    this.askingNew.set(false);
-    void this.store.newColony();
-  }
 }

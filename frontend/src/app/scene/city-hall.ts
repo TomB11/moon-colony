@@ -52,7 +52,7 @@ export function createCityHall(level: number): { object: THREE.Group; parts: Cit
 
   const walls = [
     wall(WIDTH, height, floors, 5, true),
-    wall(WIDTH, height, floors, 5, false),
+    wall(WIDTH, height, floors, 5, true),
     wall(DEPTH, height, floors, 5, false),
     wall(DEPTH, height, floors, 5, false),
   ];
@@ -99,7 +99,7 @@ export function createCityHall(level: number): { object: THREE.Group; parts: Cit
   };
 }
 
-function wall(width: number, height: number, floors: number, columns: number, front: boolean): THREE.Group {
+function wall(width: number, height: number, floors: number, columns: number, entrance: boolean): THREE.Group {
   const kit = new ModelKit();
   kit.add(box(width, height, 0.03), 'stone', LIMESTONE, { at: [0, height / 2, -0.015] });
   kit.add(box(width + 0.03, 0.07, 0.03), 'stone', CONCRETE, { at: [0, 0.035, 0.002] });
@@ -113,9 +113,9 @@ function wall(width: number, height: number, floors: number, columns: number, fr
     floors,
     columns,
     size: [0.085, 0.17],
-    skip: (floor, column) => front && floor === 0 && column === 2,
+    skip: (floor, column) => entrance && floor === 0 && column === 2,
   });
-  if (front) {
+  if (entrance) {
     kit.add(box(0.19, 0.26, 0.02), 'stone', 0xe6dcc8, { at: [0, 0.14, 0.006] });
     kit.add(box(0.14, 0.23, 0.02), 'wood', WOOD, { at: [0, 0.125, 0.012] });
     kit.add(box(0.14, 0.04, 0.02), 'lamp', LAMPLIGHT, { at: [0, 0.22, 0.014] });
@@ -197,7 +197,7 @@ function createTower(height: number): { object: THREE.Group; flag: THREE.Object3
   return { object, flag };
 }
 
-/** A reusable lander: white hull, black heat shield on one side, landing legs and a cargo door towards the hall. */
+/** A reusable lander: white hull with black panels, landing legs and a cargo door towards the hall. */
 function createRocket() {
   const kit = new ModelKit();
   const hull: [number, number][] = [
@@ -210,9 +210,13 @@ function createRocket() {
     [0.055, 2.33],
     [0, 2.38],
   ];
-  const outline = (grow: number) => hull.map(([x, y]) => new THREE.Vector2(x && x + grow, y));
-  kit.add(new THREE.LatheGeometry(outline(0), 48), 'paint', WHITE_PAINT);
-  kit.add(new THREE.LatheGeometry(outline(0.003).slice(1), 24, PI * 0.66, PI * 0.7), 'paint', 0x232529);
+  const outline = hull.map(([x, y]) => new THREE.Vector2(x, y));
+  kit.add(new THREE.LatheGeometry(outline, 48), 'paint', WHITE_PAINT);
+  // Painted panels all the way round, as on the big Moon rockets.
+  for (let i = 0; i < 4; i++) {
+    const panel = new THREE.CylinderGeometry(HULL + 0.003, HULL + 0.003, 0.3, 12, 1, true, (i * PI) / 2, PI / 4);
+    kit.add(panel, 'paint', 0x232529, { at: [0, 1.38, 0] });
+  }
   for (const y of [0.34, 0.5, 1.2, 1.7]) {
     kit.add(cylinder(HULL + 0.005, HULL + 0.005, 0.014, 48), 'metal', STEEL_DARK, { at: [0, y, 0] });
   }
@@ -225,7 +229,7 @@ function createRocket() {
     });
   }
   // Crew windows high on the hull, and steering fins.
-  for (const a of [-0.5, -0.25, 0]) {
+  for (let a = 0; a < PI * 2 - 0.1; a += PI / 6) {
     kit.add(cylinder(0.02, 0.02, 0.012, 14), 'lamp', 0xc99c62, {
       at: [-sin(1 + a) * 0.158, 1.93, Math.cos(1 + a) * 0.158],
       turn: [PI / 2, 0, 1 + a],

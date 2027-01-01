@@ -56,6 +56,10 @@ export class MoonScene {
   private grid = 0;
   private zoom = 1;
   private landing: Landing | null = null;
+  private menu = false;
+  /** How far the picture stands right of and below the middle, as a share of the screen. */
+  private readonly shift = new THREE.Vector2();
+  private shiftSet = false;
   private ghost: { type: string; object: THREE.Group; material: THREE.MeshBasicMaterial } | null = null;
 
   constructor(
@@ -152,13 +156,31 @@ export class MoonScene {
     this.scene.add(this.landing.object);
   }
 
+  /** Behind the menu the camera circles the saved colony. Without one it shows the bare Moon. */
+  showMenu(open: boolean, empty: boolean): void {
+    if (open && empty && !this.landing) {
+      this.land(5, () => {});
+      this.landing!.held = true;
+    }
+    if (this.menu && !open) {
+      this.faceHome();
+    }
+    this.menu = open;
+    this.controls.enabled = !open && !this.landing;
+  }
+
+  /** Turns the camera to where a game starts. */
+  private faceHome(): void {
+    this.camera.position.setFromSphericalCoords(1, Math.PI / 2 - TILT, START_AZIMUTH).add(this.controls.target);
+  }
+
   private endLanding(): void {
     if (this.landing) {
       this.scene.remove(this.landing.object);
       this.landing.dispose();
       this.landing = null;
-      this.controls.enabled = true;
-      this.camera.position.setFromSphericalCoords(1, Math.PI / 2 - TILT, START_AZIMUTH).add(this.controls.target);
+      this.controls.enabled = !this.menu;
+      this.faceHome();
     }
   }
 
@@ -286,11 +308,19 @@ export class MoonScene {
     if (clientWidth && clientHeight) {
       this.renderer.setSize(clientWidth, clientHeight, false);
       this.camera.aspect = clientWidth / clientHeight;
-      // On tall screens the cards cover the upper half, so the colony moves down.
-      const lower = clientHeight > clientWidth ? clientHeight * 0.1 : 0;
-      this.camera.setViewOffset(clientWidth, clientHeight, 0, -lower, clientWidth, clientHeight);
       this.camera.updateProjectionMatrix();
     }
+  }
+
+  /** Moves the picture out from under the cards and the menu; slowly, so that starting a game is one smooth shot. */
+  private makeRoom(delta: number): void {
+    const { clientWidth: width, clientHeight: height } = this.canvas;
+    const tall = height > width;
+    const wanted = this.menu ? (tall ? [0, -0.16] : [0.17, 0]) : [0, tall ? 0.1 : 0];
+    const pace = this.calm ? 1 : 1 - Math.exp(-delta * 2.5);
+    this.shift.lerp(new THREE.Vector2(...wanted), this.shiftSet ? pace : 1);
+    this.shiftSet = true;
+    this.camera.setViewOffset(width, height, -this.shift.x * width, -this.shift.y * height, width, height);
   }
 
   private frame(): void {
@@ -303,6 +333,7 @@ export class MoonScene {
     this.updateTown(delta, this.calm ? 0 : time);
     this.colonists.update(this.calm ? 0 : delta, this.calm ? 0 : time);
     this.cursor.scale.setScalar(this.calm ? 1 : 1 + 0.025 * Math.sin(time * 5));
+    this.makeRoom(delta);
     this.updateCamera();
     this.renderer.render(this.scene, this.camera);
   }
@@ -339,6 +370,12 @@ export class MoonScene {
       const room = Math.min(distance * Math.min(narrow, 1.5), Math.max(distance, usual.distance));
       this.camera.position.setFromSphericalCoords(room, Math.PI / 2 - elevation, azimuth).add(target);
       this.camera.lookAt(target);
+    } else if (this.menu) {
+      const turn = this.calm ? 0 : this.timer.getElapsed() * 0.05;
+      this.camera.position
+        .setFromSphericalCoords(radius * 3.3 * narrow, Math.PI / 2 - 0.2, START_AZIMUTH + turn)
+        .add(usual.target);
+      this.camera.lookAt(usual.target);
     } else {
       const offset = this.camera.position.clone().sub(usual.target).setLength(usual.distance);
       this.camera.position.copy(usual.target).add(offset);
