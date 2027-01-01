@@ -2,6 +2,7 @@
 
 A browser city-building game about the first town on the Moon.
 This version covers the 5 × 5 colony with its eight starting buildings, up to the first dome expansion to 7 × 7.
+Every building can be upgraded to level 3 on its own plot.
 
 - `frontend/` – Angular 21, with the 3D colony drawn in Three.js
 - `backend/` – Java 21 and Spring Boot; holds the game rules and saves every change
@@ -36,7 +37,7 @@ The tables are created on the first start. Keep the string out of the repository
 | --- | --- |
 | Every number in the game | `backend/src/main/resources/balance.json` |
 | Which buildings and dome sizes this version offers | `moon.release` in `backend/src/main/resources/application.yaml` |
-| Rules: a day, building, demolishing, expanding | `backend/src/main/java/com/mooncolony/rules/ColonyRules.java` |
+| Rules: a day, building, upgrading, demolishing, expanding | `backend/src/main/java/com/mooncolony/rules/ColonyRules.java` |
 | Building models | `frontend/src/app/scene/building-models.ts` |
 | Dome and its expansion | `frontend/src/app/scene/dome.ts` |
 | Texts in Slovak and English | `frontend/src/app/game/texts.ts` |

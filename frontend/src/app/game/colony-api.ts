@@ -27,6 +27,10 @@ export class ColonyApi {
     return this.post(`/api/colonies/${id}/buildings`, { type, row: plot.row, col: plot.col });
   }
 
+  upgrade(id: string, plot: Plot, fromLevel: number): Promise<Colony> {
+    return this.post(`/api/colonies/${id}/buildings/${plot.row}/${plot.col}/upgrade`, { fromLevel });
+  }
+
   demolish(id: string, plot: Plot): Promise<Colony> {
     return firstValueFrom(this.http.delete<Colony>(`/api/colonies/${id}/buildings/${plot.row}/${plot.col}`));
   }

@@ -78,6 +78,10 @@ export class GameStore {
     await this.change((id) => this.api.build(id, blueprint.id, plot));
   }
 
+  async upgrade(building: PlacedBuilding): Promise<void> {
+    await this.change((id) => this.api.upgrade(id, building, building.level));
+  }
+
   async demolish(plot: Plot): Promise<void> {
     await this.change((id) => this.api.demolish(id, plot));
     this.selectedPlot.set(null);

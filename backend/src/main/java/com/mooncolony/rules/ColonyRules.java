@@ -78,14 +78,32 @@ public class ColonyRules {
         return with(colony, colony.money() - type.cost(), colony.grid(), buildings);
     }
 
+    /** Raises a building one level on its own plot. City Hall can be upgraded too. */
+    public Colony upgrade(Colony colony, int row, int col) {
+        var placed = buildingAt(colony, row, col).orElseThrow(() -> new RuleViolation(Code.PLOT_EMPTY));
+        if (placed.level() >= balance.upgrades().maxLevel()) {
+            throw new RuleViolation(Code.TOP_LEVEL);
+        }
+        double cost = type(placed.type()).orElseThrow().upgradeCosts().get(placed.level() - 1);
+        if (cost > colony.money()) {
+            throw new RuleViolation(Code.NOT_ENOUGH_MONEY);
+        }
+        var upgraded = new PlacedBuilding(placed.type(), row, col, placed.level() + 1);
+        var buildings = colony.buildings().stream().map(b -> b.isAt(row, col) ? upgraded : b).toList();
+        return with(colony, colony.money() - cost, colony.grid(), buildings);
+    }
+
+    /** Returns a share of everything spent on the building, upgrades included. */
     public Colony demolish(Colony colony, int row, int col) {
         var placed = buildingAt(colony, row, col).orElseThrow(() -> new RuleViolation(Code.PLOT_EMPTY));
         if (placed.type().equals(CITY_HALL)) {
             throw new RuleViolation(Code.CITY_HALL_FIXED);
         }
-        double refund = type(placed.type()).orElseThrow().cost() * balance.demolishRefund();
+        var type = type(placed.type()).orElseThrow();
+        double spent = type.cost()
+                + type.upgradeCosts().stream().limit(placed.level() - 1).mapToDouble(Double::doubleValue).sum();
         var buildings = colony.buildings().stream().filter(b -> !b.isAt(row, col)).toList();
-        return with(colony, colony.money() + refund, colony.grid(), buildings);
+        return with(colony, colony.money() + spent * balance.demolishRefund(), colony.grid(), buildings);
     }
 
     public Colony expand(Colony colony) {
@@ -163,7 +181,10 @@ public class ColonyRules {
     }
 
     private double sum(Colony colony, ToDoubleFunction<BuildingType> amount) {
-        return colony.buildings().stream().mapToDouble(b -> amount.applyAsDouble(type(b.type()).orElseThrow())).sum();
+        return colony.buildings().stream()
+                .mapToDouble(b -> amount.applyAsDouble(type(b.type()).orElseThrow())
+                        * balance.upgrades().multiplier().get(b.level() - 1))
+                .sum();
     }
 
     private Optional<BuildingType> type(String id) {

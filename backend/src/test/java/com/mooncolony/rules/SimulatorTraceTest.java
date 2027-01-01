@@ -18,7 +18,7 @@ class SimulatorTraceTest {
     private final ColonyRules rules = new ColonyRules(Balance.load(), ReleaseLimits.NONE);
 
     @ParameterizedTest
-    @ValueSource(strings = {"balanced", "crisis"})
+    @ValueSource(strings = {"balanced", "crisis", "compact"})
     void playsTheSameGameAsTheSimulator(String scenario) throws IOException {
         var colony = rules.newColony(UUID.randomUUID());
         int days = 0;
@@ -51,6 +51,10 @@ class SimulatorTraceTest {
             case '-' -> {
                 var b = colony.buildings().stream().filter(p -> p.type().equals(type)).findFirst().orElseThrow();
                 yield rules.demolish(colony, b.row(), b.col());
+            }
+            case '*' -> {
+                var b = colony.buildings().get(Integer.parseInt(type));
+                yield rules.upgrade(colony, b.row(), b.col());
             }
             default -> rules.expand(colony);
         };

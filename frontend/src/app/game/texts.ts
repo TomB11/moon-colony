@@ -20,9 +20,14 @@ const TEXTS = {
   speed: ['Rýchlosť', 'Speed'],
   buildMenu: ['Výber budov', 'Building menu'],
   close: ['Zavrieť', 'Close'],
+  level: ['Úroveň {n} z {max}', 'Level {n} of {max}'],
+  eachDay: ['Každý deň', 'Every day'],
+  change: ['Teraz a na úrovni {n}', 'Now and at level {n}'],
+  upgrade: ['Vylepšiť za {n}', 'Upgrade for {n}'],
+  topLevel: ['Táto budova je na najvyššej úrovni.', 'This building is at its top level.'],
   pickPlot: ['Vyber voľné políčko pod kupolou.', 'Pick a free plot under the dome.'],
   tooExpensive: ['Ešte chýba {n} peňazí.', 'You still need {n} money.'],
-  causesShortage: ['Po postavení bude chýbať: {n}.', 'Building this will cause a shortage of: {n}.'],
+  causesShortage: ['Potom bude chýbať: {n}.', 'This will cause a shortage of: {n}.'],
   demolish: ['Zbúrať, vráti sa {n}', 'Demolish and get {n} back'],
   demolishSure: ['Naozaj zbúrať?', 'Really demolish?'],
   cityHallNote: [
@@ -49,6 +54,10 @@ const TEXTS = {
   adviceHousing: [
     'Všetky miesta sú obsadené. Postav obytný modul a priletia ďalší kolonisti.',
     'Every place is taken. Build a housing module and more colonists will come.',
+  ],
+  adviceFull: [
+    'Voľné políčka sa minuli. Klikni na budovu a vylepši ju.',
+    'There are no free plots left. Click a building and upgrade it.',
   ],
   adviceMorale: ['Morálku zdvihne park, obchod alebo reštaurácia.', 'A park, shop or restaurant raises morale.'],
   adviceMoney: [

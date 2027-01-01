@@ -7,8 +7,8 @@ B={b["id"]:b for b in C["buildings"]}
 class Game:
     def __init__(s):
         x=C["start"]; s.money=x["money"]; s.pop=x["colonists"]; s.grid=x["grid"]
-        s.b=["city_hall"]; s.penalty=0; s.okdays=0; s.day=0
-    def tot(s,k): return sum(B[i][k] for i in s.b)
+        s.b=["city_hall"]; s.lv=[1]; s.penalty=0; s.okdays=0; s.day=0
+    def tot(s,k): return sum(B[i][k]*C["upgrades"]["multiplier"][l-1] for i,l in zip(s.b,s.lv))
     def power(s): return s.tot("electricity")
     def water(s): return s.tot("water")-s.pop*C["water_per_colonist"]
     def raw(s): return C["start"]["morale_base"]+s.tot("morale")+s.penalty
@@ -20,9 +20,14 @@ class Game:
         return e["per_day"]+e["per_colonist_per_day"]*s.pop+m*(C["shortage"]["mining_income_factor"] if s.short() else 1)
     def build(s,i):
         b=B[i]; assert i!="city_hall" and b["cost"]<=s.money and b["unlock"]<=s.grid and s.free()>0
-        s.money-=b["cost"]; s.b.append(i)
+        s.money-=b["cost"]; s.b.append(i); s.lv.append(1)
+    def upgrade_cost(s,n): return B[s.b[n]]["upgrade_costs"][s.lv[n]-1] if s.lv[n]<C["upgrades"]["max_level"] else None
+    def upgrade(s,n):
+        c=s.upgrade_cost(n); assert c is not None and c<=s.money
+        s.money-=c; s.lv[n]+=1
     def demolish(s,i):
-        assert i!="city_hall"; s.b.remove(i); s.money+=B[i]["cost"]*C["demolish_refund"]
+        assert i!="city_hall"; n=s.b.index(i); s.b.pop(n); l=s.lv.pop(n)
+        s.money+=(B[i]["cost"]+sum(B[i]["upgrade_costs"][:l-1]))*C["demolish_refund"]
     def nextx(s): return next((e for e in C["expansions"] if e["from"]==s.grid),None)
     def can_expand(s):
         e=s.nextx(); return e and s.pop>=e["colonists"] and s.morale()>=e["morale"] and s.okdays>=C["basic_needs_days"] and s.money>=e["cost"]
@@ -44,6 +49,7 @@ STYLES={
  "Mining heavy":dict(mines={5:5,7:12,9:20,11:30},every=1,rnd=False),
  "Casual, random picks":dict(mines={5:3,7:5,9:8,11:12},every=3,rnd=True),
  "Slow beginner, random picks":dict(mines={5:3,7:5,9:8,11:12},every=10,rnd=True),
+ "Compact, upgrades first":dict(mines={5:3,7:5,9:8,11:12},every=1,rnd=False,compact=True),
  "No mines at all":dict(mines={5:0,7:0,9:0,11:0},every=2,rnd=False)}
 
 def wish(g,o,r):
@@ -69,6 +75,14 @@ def wish(g,o,r):
         p=pick("water"); return pick("electricity") if g.power()+p["electricity"]<0 else p
     return w
 
+def upgradable(g,w):
+    """Cheapest building to upgrade instead of building w on a new plot."""
+    n=[k for k,i in enumerate(g.b) if i==w["id"] and g.upgrade_cost(k)]
+    if not n and g.free()<1:
+        key=next(k for k in ("income","housing","morale","electricity","water") if w[k]>0)
+        n=[k for k,i in enumerate(g.b) if B[i][key]>0 and i!="city_hall" and g.upgrade_cost(k)]
+    return min(n,key=g.upgrade_cost) if n else None
+
 def play(o,seed=0,limit=5000):
     r=random.Random(seed); g=Game(); log=[]; hold=None
     while g.nextx() and g.day<limit:
@@ -77,7 +91,10 @@ def play(o,seed=0,limit=5000):
                 g.expand(); log.append((g.day,len(g.b),(g.grid-2)**2-1,g.pop,round(g.morale()),round(g.income()))); hold=None
             else:
                 if hold is None: hold=wish(g,o,r)
-                if hold:
+                up=upgradable(g,hold) if hold and (g.free()<1 or o.get("compact")) else None
+                if up is not None:
+                    if g.money>=g.upgrade_cost(up): g.upgrade(up); hold=None
+                elif hold:
                     if g.free()<1:
                         c=[i for i in g.b if B[i]["cost"] and B[i]["housing"]==0 and g.power()-B[i]["electricity"]>=0 and g.water()-B[i]["water"]>=0]
                         x=[i for i in g.b if B[i]["income"]>0]
@@ -98,4 +115,4 @@ if __name__=="__main__":
                 d=[i[0] for i in x]; m=[round(st.median(i[j] for i in x)) for j in range(6)]
                 print(f"  {5+2*k}->{7+2*k}: day {m[0]} ({min(d)}-{max(d)}), {m[0]*sec/60:.0f} min; plots {m[1]-1}/{m[2]}; colonists {m[3]}; morale {m[4]}; income {m[5]}/day")
         if not o["rnd"]:
-            from collections import Counter; print("  ",dict(Counter(runs[0][0].b)))
+            from collections import Counter; g=runs[0][0]; print("  ",dict(Counter(g.b)),"levels",dict(Counter(g.lv)))

@@ -9,7 +9,11 @@ interface Effect {
   label: TextKey;
   value: string;
   good: boolean;
+  /** The figure after an upgrade. */
+  next?: string;
 }
+
+const FIGURES = ['income', 'housing', 'electricity', 'water', 'morale'] as const;
 
 /** What a building does: before it is built, or when the player picks one that already stands. */
 @Component({
@@ -25,26 +29,53 @@ interface Effect {
             <mc-icon name="close" />
           </button>
         </header>
+        @if (standing(); as standing) {
+          <p class="level">{{ texts.get('level', { n: standing.level, max: topLevel() }) }}</p>
+        } @else {
+          <p class="price">
+            <mc-icon name="money" />{{ texts.get('cost') }} <strong>{{ texts.number(type.cost) }}</strong>
+          </p>
+        }
+        <p class="heading">
+          {{ upgradeCost() === null ? texts.get('eachDay') : texts.get('change', { n: standing()!.level + 1 }) }}
+        </p>
         <ul>
           @for (effect of effects(); track effect.label) {
             <li>
               <mc-icon [name]="effect.icon" />
               <span>{{ texts.get(effect.label) }}</span>
               <strong [class.good]="effect.good" [class.bad]="!effect.good">{{ effect.value }}</strong>
+              @if (effect.next) {
+                <strong class="next" [class.good]="effect.good" [class.bad]="!effect.good">{{ effect.next }}</strong>
+              }
             </li>
           }
         </ul>
-        @if (store.blueprint()) {
-          @if (warning(); as warning) {
-            <p class="warning">{{ warning }}</p>
+        @if (warning(); as warning) {
+          <p class="warning">{{ warning }}</p>
+        }
+        @if (standing(); as standing) {
+          @if (upgradeCost(); as cost) {
+            <button
+              type="button"
+              class="action main"
+              [disabled]="cost > (store.colony()?.money ?? 0)"
+              (click)="store.upgrade(standing)"
+            >
+              {{ texts.get('upgrade', { n: texts.number(cost) }) }}
+            </button>
+          } @else {
+            <p>{{ texts.get('topLevel') }}</p>
           }
+          @if (type.id === hall) {
+            <p class="note">{{ texts.get('cityHallNote') }}</p>
+          } @else {
+            <button type="button" class="action" (click)="demolish(standing)">
+              {{ sure() ? texts.get('demolishSure') : texts.get('demolish', { n: refund() }) }}
+            </button>
+          }
+        } @else {
           <p>{{ texts.get('pickPlot') }}</p>
-        } @else if (type.id === hall) {
-          <p>{{ texts.get('cityHallNote') }}</p>
-        } @else if (store.selectedPlot(); as plot) {
-          <button type="button" class="action" (click)="demolish(plot)">
-            {{ sure() ? texts.get('demolishSure') : texts.get('demolish', { n: refund() }) }}
-          </button>
         }
       </section>
     }
@@ -74,7 +105,7 @@ interface Effect {
       background: var(--caption-deep);
     }
     ul {
-      margin: 7px 0 10px;
+      margin: 3px 0 10px;
       list-style: none;
     }
     li {
@@ -104,6 +135,34 @@ interface Effect {
     }
     .action {
       width: 100%;
+      margin-top: 8px;
+    }
+    .price {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .price mc-icon {
+      width: 20px;
+      height: 20px;
+    }
+    .price strong {
+      margin-left: auto;
+    }
+    .heading {
+      margin-top: 8px;
+      font-size: 13px;
+    }
+    .next {
+      min-width: 52px;
+      padding: 0 7px;
+      border-radius: 7px;
+      background: var(--suit);
+      text-align: right;
+    }
+    .note {
+      margin-top: 10px;
     }
     @media (max-width: 760px) {
       section {
@@ -118,9 +177,19 @@ export class BuildingCard {
   protected readonly hall = CITY_HALL;
   protected readonly sure = signal(false);
 
+  protected readonly standing = computed(() => (this.store.blueprint() ? null : this.store.selectedBuilding()));
+
   protected readonly type = computed<BuildingType | null>(() => {
-    const standing = this.store.selectedBuilding();
+    const standing = this.standing();
     return this.store.blueprint() ?? (standing && this.store.type(standing.type)) ?? null;
+  });
+
+  protected readonly topLevel = computed(() => (this.type()?.upgradeCosts.length ?? 0) + 1);
+
+  /** Null at the top level, and for a building that does not stand yet. */
+  protected readonly upgradeCost = computed<number | null>(() => {
+    const standing = this.standing();
+    return (standing && this.type()?.upgradeCosts[standing.level - 1]) ?? null;
   });
 
   protected readonly effects = computed<Effect[]>(() => {
@@ -128,27 +197,38 @@ export class BuildingCard {
     if (!type) {
       return [];
     }
-    return (['income', 'housing', 'electricity', 'water', 'morale'] as const)
-      .filter((key) => type[key] !== 0)
-      .map((key) => ({ icon: key, label: key, value: this.texts.signed(type[key]), good: type[key] > 0 }));
+    const level = this.standing()?.level ?? 1;
+    return FIGURES.filter((key) => type[key] !== 0).map((key) => ({
+      icon: key,
+      label: key,
+      value: this.texts.signed(type[key] * this.multiplier(level)),
+      good: type[key] > 0,
+      next: this.upgradeCost() === null ? undefined : this.texts.signed(type[key] * this.multiplier(level + 1)),
+    }));
   });
 
-  protected readonly refund = computed(() =>
-    this.texts.number((this.type()?.cost ?? 0) * (this.store.game()?.demolishRefund ?? 0)),
-  );
+  protected readonly refund = computed(() => {
+    const type = this.type();
+    const upgrades = type?.upgradeCosts.slice(0, (this.standing()?.level ?? 1) - 1) ?? [];
+    const spent = upgrades.reduce((sum, cost) => sum + cost, type?.cost ?? 0);
+    return this.texts.number(spent * (this.store.game()?.demolishRefund ?? 0));
+  });
 
-  /** The first thing that speaks against building this now. */
+  /** The first thing that speaks against building or upgrading this now. */
   protected readonly warning = computed<string | null>(() => {
-    const type = this.store.blueprint();
+    const type = this.type();
     const colony = this.store.colony();
-    if (!type || !colony) {
+    const standing = this.standing();
+    const cost = standing ? this.upgradeCost() : type?.cost;
+    if (!type || !colony || cost == null) {
       return null;
     }
-    if (type.cost > colony.money) {
-      return this.texts.get('tooExpensive', { n: this.texts.number(Math.ceil(type.cost - colony.money)) });
+    if (cost > colony.money) {
+      return this.texts.get('tooExpensive', { n: this.texts.number(Math.ceil(cost - colony.money)) });
     }
+    const more = standing ? this.multiplier(standing.level + 1) - this.multiplier(standing.level) : 1;
     const missing = (['electricity', 'water'] as const)
-      .filter((key) => type[key] < 0 && colony.stats[key].balance + type[key] < 0)
+      .filter((key) => type[key] < 0 && colony.stats[key].balance + type[key] * more < 0)
       .map((key) => this.texts.get(key).toLowerCase());
     return missing.length ? this.texts.get('causesShortage', { n: missing.join(', ') }) : null;
   });
@@ -158,6 +238,10 @@ export class BuildingCard {
       this.store.selectedPlot();
       this.sure.set(false);
     });
+  }
+
+  private multiplier(level: number): number {
+    return this.store.game()?.levelMultipliers[level - 1] ?? 1;
   }
 
   protected demolish(plot: Plot): void {

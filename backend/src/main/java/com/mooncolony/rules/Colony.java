@@ -15,7 +15,11 @@ public record Colony(
         List<PlacedBuilding> buildings) {
 
     /** Row and column are counted from the centre plot, where City Hall stands. */
-    public record PlacedBuilding(String type, int row, int col) {
+    public record PlacedBuilding(String type, int row, int col, int level) {
+
+        public PlacedBuilding(String type, int row, int col) {
+            this(type, row, col, 1);
+        }
 
         public boolean isAt(int row, int col) {
             return this.row == row && this.col == col;

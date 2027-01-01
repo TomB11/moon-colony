@@ -44,6 +44,12 @@ class ColonyService {
         return change(id, c -> rules.build(c, type, row, col));
     }
 
+    /** Does nothing when the building has left {@code fromLevel}, so a double click buys one upgrade, not two. */
+    Colony upgrade(UUID id, int row, int col, int fromLevel) {
+        return change(id, c -> c.buildings().stream().anyMatch(b -> b.isAt(row, col) && b.level() != fromLevel)
+                ? c : rules.upgrade(c, row, col));
+    }
+
     Colony demolish(UUID id, int row, int col) {
         return change(id, c -> rules.demolish(c, row, col));
     }

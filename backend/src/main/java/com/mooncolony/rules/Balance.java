@@ -20,6 +20,7 @@ public record Balance(
         Shortage shortage,
         double demolishRefund,
         int basicNeedsDays,
+        Upgrades upgrades,
         List<Expansion> expansions,
         List<BuildingType> buildings) {
 
@@ -39,11 +40,18 @@ public record Balance(
     public record Shortage(double moralePerDay, double moraleFloor, double recoveryPerDay,
                            double miningIncomeFactor) {}
 
+    /** {@code multiplier} holds, for each level, how many times the level 1 figures count. */
+    public record Upgrades(int maxLevel, List<Double> multiplier) {}
+
     public record Expansion(int from, int to, int colonists, double morale, double cost) {}
 
-    /** Electricity and water are positive when produced and negative when used. */
+    /**
+     * Figures at level 1. Electricity and water are positive when produced and negative when used. {@code upgradeCosts}
+     * are the prices of level 2, level 3 and so on.
+     */
     public record BuildingType(String id, String nameEn, String nameSk, String category, int unlock, double cost,
-                               double income, double electricity, double water, double morale, int housing) {}
+                               double income, double electricity, double water, double morale, int housing,
+                               List<Double> upgradeCosts) {}
 
     public static Balance load() {
         var mapper = JsonMapper.builder()
