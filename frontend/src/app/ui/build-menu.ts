@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { GameStore } from '../game/game-store';
-import { BuildingType, CITY_HALL } from '../game/model';
+import { BuildingType } from '../game/model';
 import { Texts } from '../game/texts';
-import { drawPortraits } from '../scene/moon-scene';
 import { Icon } from './icon';
+import { Portraits } from './portraits';
 
 /** The buildings to choose from, each with its picture and price. */
 @Component({
@@ -16,12 +16,13 @@ import { Icon } from './icon';
         <button
           type="button"
           class="caption"
+          [class.first]="$index && type.category !== types()[$index - 1].category"
           [class.on]="store.blueprint() === type"
           [class.poor]="type.cost > (store.colony()?.money ?? 0)"
           [attr.aria-pressed]="store.blueprint() === type"
           (click)="store.chooseBlueprint(store.blueprint() === type ? null : type)"
         >
-          <img [src]="portraits()[type.id]" alt="" width="124" height="84" />
+          <img [src]="portraits.all()[type.id]" alt="" width="124" height="84" />
           <span class="name">{{ texts.name(type) }}</span>
           <span class="cost"><mc-icon name="money" />{{ texts.number(type.cost) }}</span>
         </button>
@@ -33,16 +34,12 @@ import { Icon } from './icon';
 export class BuildMenu {
   protected readonly store = inject(GameStore);
   protected readonly texts = inject(Texts);
+  protected readonly portraits = inject(Portraits);
 
-  protected readonly types = computed<BuildingType[]>(() =>
-    (this.store.game()?.buildings ?? []).filter((b) => b.id !== CITY_HALL),
-  );
-
-  protected readonly portraits = computed<Record<string, string>>(() => {
-    try {
-      return drawPortraits(this.types().map((t) => t.id));
-    } catch {
-      return {}; // Without WebGL the map already explains the problem.
-    }
+  /** Buildings of one category stand together, in the order in which the categories first appear. */
+  protected readonly types = computed<BuildingType[]>(() => {
+    const all = this.store.buildable();
+    const order = [...new Set(all.map((b) => b.category))];
+    return [...all].sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category));
   });
 }

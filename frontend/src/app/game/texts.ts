@@ -1,5 +1,5 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
-import { BuildingType, NeedId } from './model';
+import { BuildingType } from './model';
 
 export type Language = 'sk' | 'en';
 
@@ -32,38 +32,66 @@ const TEXTS = {
   plotBanned: ['Tu stáť nemôže', 'Not allowed'],
   tapAgain: ['Ťukni na políčko ešte raz a budova sa postaví.', 'Tap the plot again to build here.'],
   tooCloseTo: ['Nesmie stáť hneď vedľa: {name}.', 'It must not stand right next to: {name}.'],
-  homesNearTown: ['Domov pri obchode, reštaurácii alebo parku', 'Home next to a shop, restaurant or park'],
-  homesNearIndustry: ['Domov hneď pri bani', 'Home next to a mine'],
   industryTogether: ['Bane vedľa seba si pomáhajú', 'Mines side by side help each other'],
   dustOnSolar: ['Prach z bane na solárnych paneloch', 'Dust from a mine on the solar panels'],
-  needsMet: ['Potreby kolonistov', "Colonists' needs"],
   upgradeNeeds: ['Na vylepšenie treba', 'Needed for the upgrade'],
   CITY_HALL_LEVEL: ['City Hall na úrovni {n}', 'City Hall at level {n}'],
   COLONISTS: ['{have} z {n} kolonistov', '{have} of {n} colonists'],
   MORALE: ['Morálka {have} z {n}', 'Morale {have} of {n}'],
   GRID: ['Kupola {n} × {n}', 'Dome of {n} × {n}'],
-  BESIDE: ['Vedľa nej stojí {names}', 'Stands next to {names}'],
+  HOME_MORALE: ['Morálka domu {have} z {n}', 'Morale of this home {have} of {n}'],
+  STARS: ['{have} z {n} hviezdičiek', '{have} of {n} stars'],
   HAS_BUILDING: ['V kolónii stojí {names}', 'The colony has {names}'],
-  or: ['alebo', 'or'],
-  services: ['obchod či reštaurácia', 'a shop or restaurant'],
-  leisure: ['park', 'a park'],
   laterBuilding: ['nová budova', 'a new building'],
   later: ['príde v ďalšej verzii', 'comes in a later version'],
-  needsTitle: ['Čo kolonisti potrebujú', 'What colonists need'],
-  food_shopping: ['Jedlo a nákupy', 'Food and shopping'],
-  leisureNeed: ['Oddych', 'Free time'],
-  health: ['Zdravie', 'Health'],
-  education: ['Vzdelanie', 'Education'],
-  servedOf: ['pre {n} z {all}', 'for {n} of {all}'],
-  startsAt: ['od {n} kolonistov', 'from {n} colonists'],
-  serves: ['{need} pre kolonistov', '{need} for colonists'],
-  moraleTitle: ['Z čoho je morálka {n}', 'What makes morale {n}'],
-  partBase: ['Základ', 'Basic morale'],
-  partBuildings: ['Budovy', 'Buildings'],
-  partSurroundings: ['Okolie domovov', 'Surroundings of homes'],
-  partNeeds: ['Nesplnené potreby', 'Unmet needs'],
-  partExpectations: ['Väčšia kolónia čaká viac', 'A bigger colony expects more'],
+  homeTitle: ['Morálka domu: {n}', 'Morale of this home: {n}'],
+  partServices: ['Čo majú hneď vedľa', 'What they have next door'],
+  partUnmet: ['Čo im chýba', 'What they miss'],
+  partSchool: ['Škola hneď vedľa', 'School next door'],
+  partIndustry: ['Baňa v okolí, aj šikmo', 'Mine nearby, also diagonally'],
   partShortage: ['Nedostatok elektriny alebo vody', 'Shortage of electricity or water'],
+  missingHint: [
+    'Chýbajúce postav hneď vedľa domu: vľavo, vpravo, hore alebo dole.',
+    'Build what is missing right beside the home: left, right, above or below.',
+  ],
+  willWant: ['Väčší dom bude chcieť aj: {names}.', 'A larger home will also ask for: {names}.'],
+  starsOf: ['{n} z 5 hviezdičiek', '{n} of 5 stars'],
+  starsEarn: ['Zarába {n} % bežného príjmu', 'Earns {n}% of the usual income'],
+  starsHomes: ['Domy hneď vedľa', 'Homes next door'],
+  starsCompanions: ['Obchod, park či reštaurácia vedľa', 'Shop, park or restaurant next door'],
+  neighboursTitle: ['Čo sa zmení v okolí', 'What changes around it'],
+  moraleChange: ['{name}: morálka {from} → {to}', '{name}: morale {from} → {to}'],
+  starsChange: ['{name}: {from} → {to} ★', '{name}: {from} → {to} ★'],
+  buildFirst: ['Najprv postav: {name}.', 'Build this first: {name}.'],
+  homesTitle: ['Spokojné domy: {n} z {all}', 'Happy homes: {n} of {all}'],
+  homesNone: ['Zatiaľ tu nestojí žiadny dom.', 'There are no homes yet.'],
+  homesMissing: ['{name} chýba {n}×', '{name} missing {n}×'],
+  homesAllHappy: ['Všetky domy majú, čo chcú.', 'Every home has what it asks for.'],
+  missionNumber: ['Misia {n} zo {all}', 'Mission {n} of {all}'],
+  reward: ['Odmena:', 'Reward:'],
+  missionPaid: ['Splnené! Zem poslala {n}.', 'Done! Earth sent {n}.'],
+  missionsPaid: ['Splnené misie: {missions}. Zem poslala {n}.', 'Missions done: {missions}. Earth sent {n}.'],
+  emergency: ['Zem poslala núdzovú zásielku: {n}.', 'Earth sent an emergency delivery: {n}.'],
+  missionsDone: ['Zem zatiaľ nemá ďalšie úlohy.', 'Earth has no more tasks for now.'],
+  progressHas: ['{have} z {n}', '{have} of {n}'],
+  progressLevel: ['Úroveň {have} z {n}', 'Level {have} of {n}'],
+  progressStars: ['{have} z {n} hviezdičiek', '{have} of {n} stars'],
+  mission_two_homes: ['Postav dva obytné moduly.', 'Build two housing modules.'],
+  mission_power_and_water: ['Postav solárnu elektráreň a vodné čerpadlo.', 'Build a solar plant and a water pump.'],
+  mission_happy_home: ['Daj jednému domu všetko, čo chce.', 'Give one home everything it asks for.'],
+  mission_first_mine: ['Postav baňu na regolit.', 'Build a regolith mine.'],
+  mission_ten_colonists: ['Privítaj 10 kolonistov.', 'Welcome 10 colonists.'],
+  mission_city_hall_2: ['Vylepši City Hall na úroveň 2.', 'Upgrade City Hall to level 2.'],
+  mission_happy_home_2: ['Maj dom na úrovni 2, ktorému nič nechýba.', 'Have a level 2 home that misses nothing.'],
+  mission_four_stars: ['Získaj v jednej budove 4 hviezdičky.', 'Earn 4 stars in one building.'],
+  mission_growing_town: ['Maj 20 spokojných kolonistov.', 'Have 20 content colonists.'],
+  mission_dome_7: ['Rozšír kupolu na 7 × 7.', 'Expand the dome to 7 × 7.'],
+  mission_first_office: ['Postav malú kanceláriu.', 'Build a small office.'],
+  mission_office_stars: ['Získaj v kancelárii 4 hviezdičky.', 'Earn 4 stars in an office.'],
+  mission_fifty_colonists: ['Maj 50 spokojných kolonistov.', 'Have 50 content colonists.'],
+  mission_dome_9: ['Rozšír kupolu na 9 × 9.', 'Expand the dome to 9 × 9.'],
+  mission_city_hall_3: ['Vylepši City Hall na úroveň 3.', 'Upgrade City Hall to level 3.'],
+  mission_happy_home_3: ['Maj dom na úrovni 3, ktorému nič nechýba.', 'Have a level 3 home that misses nothing.'],
   tooExpensive: ['Ešte chýba {n} peňazí.', 'You still need {n} money.'],
   causesShortage: ['Potom bude chýbať: {n}.', 'This will cause a shortage of: {n}.'],
   demolish: ['Zbúrať, vráti sa {n}', 'Demolish and get {n} back'],
@@ -81,8 +109,8 @@ const TEXTS = {
   expanding: ['Kupola sa rozširuje', 'The dome is expanding'],
   expandedTitle: ['Kupola má {n} × {n} políčok!', 'The dome is now {n} × {n}!'],
   expandedText: [
-    'Prvá etapa výpravy je splnená. Na novom mieste môžeš stavať ďalej, ďalšie budovy a rozšírenia pribudnú v nasledujúcej verzii.',
-    'The first stage of the expedition is complete. Keep building on the new ground. More buildings and expansions come in the next version.',
+    'Je to najväčšia kupola tejto verzie. Vylepši City Hall na úroveň 3 a odomkneš najvyššie budovy.',
+    'This is the largest dome of this version. Upgrade City Hall to level 3 to unlock the tallest buildings.',
   ],
   adviceShortagePower: [
     'Chýba elektrina. Postav solárnu elektráreň.',
@@ -101,15 +129,17 @@ const TEXTS = {
     'Voľné políčka sa minuli. Najprv vylepši City Hall, potom aj ostatné budovy.',
     'There are no free plots left. Upgrade City Hall first, then the other buildings.',
   ],
-  adviceFood: [
-    'Kolonistom chýba jedlo. Postav obchod alebo reštauráciu.',
-    'Colonists are short of food. Build a shop or a restaurant.',
+  adviceMissing: [
+    'Domom najviac chýba: {name}. Postav to hneď vedľa nich.',
+    'What homes miss most: {name}. Build it right beside them.',
   ],
-  adviceLeisure: ['Kolonisti nemajú kde oddychovať. Postav park.', 'Colonists have nowhere to relax. Build a park.'],
-  adviceMorale: ['Morálku zdvihne park, obchod alebo reštaurácia.', 'A park, shop or restaurant raises morale.'],
+  adviceMorale: [
+    'Morálku zdvihne dom na úrovni 2 s obchodom a dobrým parkom vedľa. Bane drž ďalej od domov.',
+    'A level 2 home beside a shop and a good park raises morale. Keep mines away from homes.',
+  ],
   adviceMoney: [
-    'Baňa na regolit zarába peniaze, ale znižuje morálku. Postav ju ďalej od domov.',
-    'A regolith mine earns money but lowers morale. Keep it away from homes.',
+    'Peniaze zarábajú bane, obchody a reštaurácie. Zem platí iba za misie.',
+    'Mines, shops and restaurants earn money. Earth pays only for missions.',
   ],
   adviceWait: ['Kolónia rastie. Noví kolonisti sú na ceste.', 'The colony is growing. New colonists are on the way.'],
   adviceReady: ['Všetko je pripravené. Rozšír kupolu!', 'Everything is ready. Expand the dome!'],
@@ -176,8 +206,13 @@ export class Texts {
     return this.get(code in TEXTS ? (code as TextKey) : 'actionFailed');
   }
 
-  need(id: NeedId): string {
-    return this.get(id === 'leisure' ? 'leisureNeed' : id);
+  /** What Earth asks for in a mission. */
+  mission(id: string): string {
+    const key = `mission_${id}`;
+    if (!(key in TEXTS)) {
+      throw new Error(`No text for mission "${id}"`);
+    }
+    return this.get(key as TextKey);
   }
 
   name(building: BuildingType): string {

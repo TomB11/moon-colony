@@ -1,9 +1,29 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { ColonyApi } from './colony-api';
-import { BuildingType, Colony, Game, PlacedBuilding, Plot, PlotPreview, buildingAt, samePlot } from './model';
+import {
+  BuildingType,
+  CITY_HALL,
+  Colony,
+  Game,
+  PlacedBuilding,
+  Plot,
+  PlotPreview,
+  buildingAt,
+  samePlot,
+} from './model';
 
 const STORAGE_KEY = 'moon-colony.colony-id';
+/** How long the player is told about money from Earth, in milliseconds. */
+const NEWS_TIME = 5000;
+
+/** Money that has just come from Earth. */
+export interface News {
+  kind: 'mission' | 'emergency';
+  /** How many missions were paid at once. */
+  missions: number;
+  money: number;
+}
 
 /** The state of the game in the browser. Every change goes through the backend, one at a time. */
 @Injectable({ providedIn: 'root' })
@@ -15,6 +35,8 @@ export class GameStore {
   readonly offline = signal(false);
   /** A refusal code from the backend, shown to the player for a moment. */
   readonly refusal = signal<string | null>(null);
+
+  readonly news = signal<News | null>(null);
 
   readonly speed = signal(1);
   /** True while the dome is growing; time stands still so the player can watch. */
@@ -49,9 +71,23 @@ export class GameStore {
     return (colony && plot && buildingAt(colony, plot)) ?? null;
   });
 
+  /** What the player can choose from under the present dome. */
+  readonly buildable = computed<BuildingType[]>(() => {
+    const grid = this.colony()?.grid ?? 0;
+    return (this.game()?.buildings ?? []).filter((b) => b.id !== CITY_HALL && b.unlock <= grid);
+  });
+
+  /** Buildings that homes ask for in vain, the most wanted first. */
+  readonly mostMissing = computed(() =>
+    Object.entries(this.colony()?.stats.homes.missing ?? {})
+      .map(([type, homes]) => ({ type, homes }))
+      .sort((a, b) => b.homes - a.homes),
+  );
+
   private queue: Promise<unknown> = Promise.resolve();
   private clock?: ReturnType<typeof setTimeout>;
   private refusalTimer?: ReturnType<typeof setTimeout>;
+  private newsTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
     effect(() => {
@@ -82,6 +118,7 @@ export class GameStore {
     await this.enqueue(async () => {
       const colony = await this.api.create();
       localStorage.setItem(STORAGE_KEY, colony.id);
+      this.news.set(null);
       this.chooseBlueprint(null);
       this.expanding.set(false);
       this.speed.set(1);
@@ -198,9 +235,27 @@ export class GameStore {
     return this.enqueue(async () => {
       const colony = this.colony();
       if (colony) {
-        this.colony.set(await action(colony.id, colony));
+        const next = await action(colony.id, colony);
+        this.colony.set(next);
+        this.tellNews(colony, next);
       }
     });
+  }
+
+  private tellNews(before: Colony, after: Colony): void {
+    const paid = this.game()?.missions.slice(before.missionsDone, after.missionsDone) ?? [];
+    if (paid.length) {
+      const money = paid.reduce((sum, mission) => sum + mission.reward, 0);
+      this.showNews({ kind: 'mission', missions: paid.length, money });
+    } else if (after.emergencyUsed && !before.emergencyUsed) {
+      this.showNews({ kind: 'emergency', missions: 0, money: after.money - before.money });
+    }
+  }
+
+  private showNews(news: News): void {
+    this.news.set(news);
+    clearTimeout(this.newsTimer);
+    this.newsTimer = setTimeout(() => this.news.set(null), NEWS_TIME);
   }
 
   private enqueue(task: () => Promise<void>): Promise<void> {

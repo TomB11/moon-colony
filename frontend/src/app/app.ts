@@ -6,12 +6,13 @@ import { BuildingCard } from './ui/building-card';
 import { ColonyMap } from './ui/colony-map';
 import { ExpansionCard } from './ui/expansion-card';
 import { Hud } from './ui/hud';
+import { MissionCard } from './ui/mission-card';
 import { NeedsCard } from './ui/needs-card';
 import { StartMenu } from './ui/start-menu';
 
 @Component({
   selector: 'mc-root',
-  imports: [BuildMenu, BuildingCard, ColonyMap, ExpansionCard, Hud, NeedsCard, StartMenu],
+  imports: [BuildMenu, BuildingCard, ColonyMap, ExpansionCard, Hud, MissionCard, NeedsCard, StartMenu],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown.escape)': 'escape()',
@@ -30,6 +31,7 @@ import { StartMenu } from './ui/start-menu';
     } @else if (store.colony()) {
       <mc-hud />
       <aside>
+        <mc-mission-card />
         <mc-expansion-card />
         <mc-needs-card />
       </aside>

@@ -9,13 +9,30 @@ import { FLATTEN, PLOT_SIZE, domeRadius } from '../scene/dome';
 import { CLEAR_GROUND } from '../scene/moon';
 import { ColonyApi } from './colony-api';
 import { GameStore } from './game-store';
-import { BuildingType, Colony, Effect, Game, PlotPreview } from './model';
+import { BuildingType, Colony, Game, PlotPreview } from './model';
 import { verdict } from './verdict';
 
-const SHOP = { id: 'shop', cost: 250 } as BuildingType;
-const GAME = { secondsPerDay: 5, speeds: [0, 1, 2, 4], buildings: [SHOP] } as unknown as Game;
+const SHOP = { id: 'shop', cost: 250, unlock: 5 } as BuildingType;
+const OFFICE = { id: 'small_office', cost: 600, unlock: 7 } as BuildingType;
+const GAME = {
+  secondsPerDay: 5,
+  speeds: [0, 1, 2, 4],
+  buildings: [{ id: 'city_hall', unlock: 5 }, SHOP, OFFICE],
+  missions: [
+    { id: 'two_homes', reward: 150 },
+    { id: 'power_and_water', reward: 200 },
+  ],
+} as unknown as Game;
 const colony = (day: number, more: Partial<Colony> = {}) =>
-  ({ id: 'moon', day, grid: 5, buildings: [{ type: 'city_hall', row: 0, col: 0 }], ...more }) as Colony;
+  ({
+    id: 'moon',
+    day,
+    grid: 5,
+    missionsDone: 0,
+    emergencyUsed: false,
+    buildings: [{ type: 'city_hall', row: 0, col: 0 }],
+    ...more,
+  }) as Colony;
 const refusal = (status: number, code?: string) => new HttpErrorResponse({ status, error: { code } });
 
 describe('GameStore', () => {
@@ -119,6 +136,43 @@ describe('GameStore', () => {
     expect(store.colony()?.day).toBe(1);
   });
 
+  it('offers offices only once the dome is large enough', async () => {
+    await startPlaying();
+    expect(store.buildable()).toEqual([SHOP]);
+    await store.expand();
+    expect(store.buildable()).toEqual([SHOP, OFFICE]);
+  });
+
+  it('tells about paid missions for a moment', async () => {
+    await startPlaying();
+    store.chooseBlueprint(SHOP);
+    api.build.mockResolvedValueOnce(colony(0, { missionsDone: 2 }));
+    await store.usePlot({ row: 1, col: 1 });
+    expect(store.news()).toEqual({ kind: 'mission', missions: 2, money: 350 });
+    store.setSpeed(0);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(store.news()).toBeNull();
+  });
+
+  it('tells about the emergency delivery once', async () => {
+    await startPlaying();
+    api.advanceDay.mockResolvedValueOnce(colony(1, { money: 300, emergencyUsed: true }));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(store.news()?.kind).toBe('emergency');
+    api.advanceDay.mockResolvedValue(colony(2, { emergencyUsed: true }));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(store.news()).toBeNull();
+    api.advanceDay.mockImplementation(async (_id: string, day: number) => colony(day + 1));
+  });
+
+  it('says nothing when a saved game is loaded', async () => {
+    localStorage.setItem('moon-colony.colony-id', 'moon');
+    api.load.mockResolvedValueOnce(colony(7, { missionsDone: 5, emergencyUsed: true }));
+    await store.start();
+    expect(store.colony()?.missionsDone).toBe(5);
+    expect(store.news()).toBeNull();
+  });
+
   it('holds time still while the dome grows', async () => {
     await startPlaying();
     await store.expand();
@@ -134,7 +188,7 @@ describe('GameStore', () => {
 describe('plot previews', () => {
   it('asks the server about every plot for the chosen building, again after each change', async () => {
     localStorage.clear();
-    const taken: PlotPreview = { row: 0, col: 0, refusal: 'PLOT_TAKEN', tooCloseTo: null, effect: null };
+    const taken = { row: 0, col: 0, refusal: 'PLOT_TAKEN', effect: null } as PlotPreview;
     const api = {
       game: async () => GAME,
       create: async () => colony(0),
@@ -157,12 +211,37 @@ describe('plot previews', () => {
     expect(store.pointedPreview()).toBeNull();
   });
 
-  it('lets one bad neighbour outweigh the good ones', () => {
-    const on = (effect: Partial<Effect>) => verdict({ refusal: null, effect: effect as Effect });
-    expect(on({ homesNearTown: 1, homesNearIndustry: -2 })).toBe('worse');
-    expect(on({ industryTogether: 2 })).toBe('better');
-    expect(on({ income: 20, morale: -3 })).toBe('plain');
-    expect(verdict({ refusal: 'TOO_CLOSE', effect: null })).toBe('banned');
+  describe('verdict', () => {
+    const on = (more: object) =>
+      verdict({
+        refusal: null,
+        effect: {},
+        home: null,
+        stars: null,
+        neighbours: [],
+        ...more,
+      } as unknown as PlotPreview);
+    const home = (moraleFrom: number, moraleTo: number) => ({ moraleFrom, moraleTo, starsFrom: null, starsTo: null });
+    const shop = (starsFrom: number, starsTo: number) => ({ moraleFrom: null, moraleTo: null, starsFrom, starsTo });
+
+    it.each([
+      ['worse', 'dust on the panels', { effect: { dustOnSolar: -5 } }],
+      ['worse', 'a mine beside the new home', { home: { wants: ['shop'], missing: [], industry: -15 } }],
+      ['worse', 'a mine beside the new shop', { stars: { count: 4, industry: -1 } }],
+      ['worse', 'one neighbour off worse, another better', { neighbours: [home(65, 50), home(40, 65)] }],
+      ['worse', 'a neighbour losing a star', { neighbours: [shop(3, 2)] }],
+      ['better', 'mines together', { effect: { industryTogether: 2 } }],
+      ['better', 'a neighbour off better', { neighbours: [home(40, 65)] }],
+      ['better', 'a neighbour gaining a star', { neighbours: [shop(2, 3)] }],
+      ['better', 'a home that gets something', { home: { wants: ['shop'], missing: [], industry: 0 } }],
+      ['better', 'a shop with three stars', { stars: { count: 3, industry: 0 } }],
+      ['plain', 'a home that misses everything', { home: { wants: ['shop'], missing: ['shop'], industry: 0 } }],
+      ['plain', 'a shop with two stars', { stars: { count: 2, industry: 0 } }],
+      ['banned', 'a ban', { refusal: 'TOO_CLOSE', effect: null }],
+      ['taken', 'a building in the way', { refusal: 'PLOT_TAKEN', effect: null }],
+    ])('is %s with %s', (expected, _, more) => {
+      expect(on(more)).toBe(expected);
+    });
   });
 });
 

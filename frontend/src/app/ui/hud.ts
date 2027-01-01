@@ -45,7 +45,7 @@ export class Hud {
     });
     return [
       { icon: 'money', label: 'money', value: number(colony.money) },
-      { icon: 'income', label: 'income', value: signed(stats.income), bad: stats.shortage && stats.miningIncome > 0 },
+      { icon: 'income', label: 'income', value: signed(stats.income), bad: stats.shortage && stats.income > 0 },
       {
         icon: 'colonists',
         label: 'colonists',

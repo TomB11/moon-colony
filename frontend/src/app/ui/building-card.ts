@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { GameStore } from '../game/game-store';
-import { BuildingType, CITY_HALL, Condition, Effect, Plot } from '../game/model';
+import { BuildingType, CITY_HALL, Condition, Effect, NeighbourChange, Plot } from '../game/model';
 import { TextKey, Texts } from '../game/texts';
 import { Verdict, verdict } from '../game/verdict';
 import { Icon, IconName } from './icon';
+import { Stars } from './stars';
 
 interface Row {
   icon: IconName;
@@ -14,13 +15,10 @@ interface Row {
   next?: string;
 }
 
-const FIGURES = ['income', 'housing', 'electricity', 'water', 'morale'] as const;
+const FIGURES = ['income', 'housing', 'electricity', 'water'] as const;
 type Figure = (typeof FIGURES)[number];
 
 const REASONS: { field: keyof Effect; key: TextKey; icon: IconName }[] = [
-  { field: 'homesNearTown', key: 'homesNearTown', icon: 'morale' },
-  { field: 'homesNearIndustry', key: 'homesNearIndustry', icon: 'morale' },
-  { field: 'needs', key: 'needsMet', icon: 'morale' },
   { field: 'industryTogether', key: 'industryTogether', icon: 'income' },
   { field: 'dustOnSolar', key: 'dustOnSolar', icon: 'electricity' },
 ];
@@ -34,7 +32,7 @@ const LEGEND: { kind: Verdict; key: TextKey }[] = [
 /** What a building does: before it is built, or when the player picks one that already stands. */
 @Component({
   selector: 'mc-building-card',
-  imports: [Icon],
+  imports: [Icon, Stars],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (type(); as type) {
@@ -77,6 +75,41 @@ const LEGEND: { kind: Verdict; key: TextKey }[] = [
             }
           </ul>
         }
+        @if (home(); as home) {
+          <p class="title">{{ texts.get('homeTitle', { n: texts.number(home.morale) }) }}</p>
+          <ul class="wants">
+            @for (want of wants(); track want.name) {
+              <li [class.met]="want.met"><mc-icon [name]="want.met ? 'check' : 'missing'" />{{ want.name }}</li>
+            }
+          </ul>
+        }
+        @if (stars(); as stars) {
+          <div class="title"><mc-stars [count]="stars.count" /></div>
+          @if (type.income) {
+            <p class="soft">{{ texts.get('starsEarn', { n: stars.earningFactor * 100 }) }}</p>
+          }
+        }
+        @if (parts().length) {
+          <ul class="reasons">
+            @for (part of parts(); track part.key) {
+              <li>
+                <span>{{ texts.get(part.key) }}</span>
+                <strong [class.good]="part.good" [class.bad]="!part.good">{{ part.value }}</strong>
+              </li>
+            }
+          </ul>
+        }
+        @if (home()?.missing?.length) {
+          <p class="soft">{{ texts.get('missingHint') }}</p>
+        }
+        @if (neighbours().length) {
+          <p class="heading">{{ texts.get('neighboursTitle') }}</p>
+          <ul class="reasons">
+            @for (change of neighbours(); track change.key) {
+              <li [class.good]="change.good" [class.bad]="!change.good">{{ change.text }}</li>
+            }
+          </ul>
+        }
         @if (conditions().length) {
           <p class="heading">{{ texts.get('upgradeNeeds') }}</p>
           <ul class="conditions">
@@ -87,6 +120,9 @@ const LEGEND: { kind: Verdict; key: TextKey }[] = [
               </li>
             }
           </ul>
+        }
+        @if (willWant(); as names) {
+          <p class="soft">{{ texts.get('willWant', { names }) }}</p>
         }
         @if (warning(); as warning) {
           <p class="warning">{{ warning }}</p>
@@ -197,6 +233,27 @@ const LEGEND: { kind: Verdict; key: TextKey }[] = [
       margin-top: 8px;
       font-size: 13px;
     }
+    .title {
+      margin-top: 8px;
+      font-weight: 600;
+    }
+    .soft {
+      margin-bottom: 6px;
+      color: var(--text-soft);
+      font-size: 13px;
+    }
+    .wants {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 14px;
+      margin-bottom: 4px;
+    }
+    .wants mc-icon {
+      color: var(--bad);
+    }
+    .wants .met mc-icon {
+      color: var(--good);
+    }
     .next {
       min-width: 52px;
       padding: 0 7px;
@@ -306,7 +363,7 @@ export class BuildingCard {
   });
 
   /** What the building gives now, or would give on the plot the player points at. */
-  private readonly gives = computed<Pick<BuildingType, Figure> & Partial<Effect>>(
+  private readonly gives = computed<Record<Figure, number> & Partial<Effect>>(
     () => this.standing()?.gives ?? this.store.pointedPreview()?.effect ?? this.type()!,
   );
 
@@ -317,27 +374,57 @@ export class BuildingCard {
     }
     const gives = this.gives();
     const change = this.upgrade()?.effect;
-    const rows = FIGURES.filter((key) => type[key] || gives[key] || change?.[key]).map((key): Row => ({
+    return FIGURES.filter((key) => type[key] || gives[key] || change?.[key]).map((key): Row => ({
       icon: key,
       label: this.texts.get(key),
       value: this.texts.signed(gives[key]) || '0',
       good: (gives[key] || type[key]) > 0,
       next: change && this.texts.signed(gives[key] + change[key]),
     }));
-    if (type.serves) {
-      const served = type.serves.colonists * (this.standing()?.level ?? 1);
-      rows.push({
-        icon: 'needs',
-        label: this.texts.get('serves', { need: this.texts.need(type.serves.need) }),
-        value: this.texts.number(served),
-        good: true,
-        next: change && this.texts.number(served + type.serves.colonists),
-      });
-    }
-    return rows;
   });
 
-  /** Which part of the figures comes from the neighbours and from needs. */
+  /** The mood and the stars of the building, or what it would have on the plot the player points at. */
+  protected readonly home = computed(() => (this.standing() ?? this.store.pointedPreview())?.home ?? null);
+  protected readonly stars = computed(() => (this.standing() ?? this.store.pointedPreview())?.stars ?? null);
+
+  protected readonly wants = computed(() => {
+    const home = this.home();
+    return (home?.wants ?? []).map((id) => ({ name: this.nameOf(id), met: !home!.missing.includes(id) }));
+  });
+
+  /** What morale and stars are made of. */
+  protected readonly parts = computed(() => {
+    const [home, stars] = [this.home(), this.stars()];
+    const parts: [TextKey, number | undefined][] = [
+      ['partServices', home?.services],
+      ['partUnmet', home?.unmet],
+      ['partSchool', home?.school],
+      ['partIndustry', home?.industry || stars?.industry],
+      ['partShortage', home?.shortage],
+      ['starsHomes', stars?.homes],
+      ['starsCompanions', stars?.companions],
+    ];
+    return parts.flatMap(([key, amount]) =>
+      amount ? [{ key, value: this.texts.signed(amount), good: amount > 0 }] : [],
+    );
+  });
+
+  /** Standing buildings that would feel the new building or the upgrade. */
+  protected readonly neighbours = computed(() => {
+    const changes = this.standing() ? this.upgrade()?.neighbours : this.store.pointedPreview()?.neighbours;
+    return (changes ?? []).map((change) => this.describeChange(change));
+  });
+
+  /** What a larger home will ask for that it does not have yet. */
+  protected readonly willWant = computed(() => {
+    const now = this.home()?.missing ?? [];
+    return (this.upgrade()?.home?.missing ?? [])
+      .filter((id) => !now.includes(id))
+      .map((id) => this.nameOf(id))
+      .join(', ');
+  });
+
+  /** Which part of the figures comes from mines. */
   protected readonly reasons = computed(() => {
     const gives = this.type() && this.gives();
     return REASONS.flatMap(({ field, key, icon }) => {
@@ -381,6 +468,10 @@ export class BuildingCard {
         ? this.texts.get('tooCloseTo', { name: this.texts.name(other) })
         : this.texts.refusal(preview.refusal);
     }
+    const first = type.requiresBuilding;
+    if (!this.standing() && first && !colony.buildings.some((b) => b.type === first)) {
+      return this.texts.get('buildFirst', { name: this.nameOf(first) });
+    }
     if (this.tooExpensive()) {
       return this.texts.get('tooExpensive', { n: this.texts.number(Math.ceil(price - colony.money)) });
     }
@@ -398,17 +489,26 @@ export class BuildingCard {
     });
   }
 
+  private nameOf(id: string): string {
+    const type = this.store.type(id);
+    return type ? this.texts.name(type) : this.texts.get('laterBuilding');
+  }
+
+  private describeChange(change: NeighbourChange) {
+    const { type, row, col, moraleFrom, moraleTo, starsFrom, starsTo } = change;
+    const [key, from, to] =
+      moraleFrom !== null && moraleTo !== null
+        ? (['moraleChange', moraleFrom, moraleTo] as const)
+        : (['starsChange', starsFrom ?? 0, starsTo ?? 0] as const);
+    const values = { name: this.nameOf(type), from: this.texts.number(from), to: this.texts.number(to) };
+    return { key: `${row},${col}`, good: to > from, text: this.texts.get(key, values) };
+  }
+
   private describe({ kind, need, have, of, later }: Condition): string {
-    const names = of.map((id) => {
-      const type = this.store.type(id);
-      return type
-        ? this.texts.name(type)
-        : this.texts.get(id === 'services' || id === 'leisure' ? id : 'laterBuilding');
-    });
     const text = this.texts.get(kind, {
       n: this.texts.number(need),
       have: this.texts.number(Math.min(have, need)),
-      names: names.join(` ${this.texts.get('or')} `),
+      names: of.map((id) => this.nameOf(id)).join(', '),
     });
     return later ? `${text} (${this.texts.get('later')})` : text;
   }

@@ -27,7 +27,7 @@ import { Icon } from './icon';
           <button type="button" class="action main" [disabled]="!goal.ready" (click)="store.expand()">
             {{ texts.get('expand') }}
           </button>
-          <p class="advice">{{ texts.get(advice()) }}</p>
+          <p class="advice">{{ advice() }}</p>
         } @else {
           <h2>{{ texts.get('expandedTitle', { n: colony.grid }) }}</h2>
           <p>{{ texts.get('expandedText') }}</p>
@@ -110,7 +110,13 @@ export class ExpansionCard {
     ];
   });
 
-  protected readonly advice = computed<TextKey>(() => {
+  protected readonly advice = computed(() => {
+    const missing = this.store.mostMissing()[0];
+    const type = missing && this.store.type(missing.type);
+    return this.texts.get(this.adviceKey(), { name: type ? this.texts.name(type) : '' });
+  });
+
+  private adviceKey(): TextKey {
     const colony = this.store.colony()!;
     const { stats } = colony;
     const goal = stats.expansion!;
@@ -121,12 +127,11 @@ export class ExpansionCard {
       const hall = colony.buildings.find((b) => b.type === CITY_HALL);
       return hall?.level === 1 ? 'adviceFullHall' : 'adviceFull';
     }
-    const unmet = [...stats.needs].sort((a, b) => b.moraleLoss - a.moraleLoss)[0];
-    if (unmet?.moraleLoss) return unmet.id === 'food_shopping' ? 'adviceFood' : 'adviceLeisure';
+    if (this.store.mostMissing().length) return 'adviceMissing';
     if (stats.morale < 50) return 'adviceMorale';
     if (!goal.colonistsMet && stats.arrivalsStatus === 'NO_HOUSING') return 'adviceHousing';
-    if (stats.miningIncome === 0) return 'adviceMoney';
+    if (stats.income === 0) return 'adviceMoney';
     if (!goal.moraleMet) return 'adviceMorale';
     return 'adviceWait';
-  });
+  }
 }
