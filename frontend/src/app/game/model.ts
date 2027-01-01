@@ -1,0 +1,88 @@
+/** Shapes sent by the backend. All game rules live there; the browser only shows their results. */
+
+export interface BuildingType {
+  id: string;
+  nameEn: string;
+  nameSk: string;
+  category: 'control' | 'utilities' | 'housing' | 'services' | 'leisure' | 'industry';
+  cost: number;
+  income: number;
+  electricity: number;
+  water: number;
+  morale: number;
+  housing: number;
+}
+
+export interface Game {
+  secondsPerDay: number;
+  speeds: number[];
+  demolishRefund: number;
+  waterPerColonist: number;
+  buildings: BuildingType[];
+}
+
+export interface Plot {
+  row: number;
+  col: number;
+}
+
+/** Row and column are counted from City Hall at (0, 0). */
+export interface PlacedBuilding extends Plot {
+  type: string;
+}
+
+export interface Supply {
+  produced: number;
+  used: number;
+  balance: number;
+}
+
+export interface Expansion {
+  to: number;
+  colonists: number;
+  morale: number;
+  cost: number;
+  basicNeedsDays: number;
+  colonistsMet: boolean;
+  moraleMet: boolean;
+  basicNeedsMet: boolean;
+  costMet: boolean;
+  ready: boolean;
+}
+
+export type ArrivalsStatus = 'ARRIVING' | 'LEAVING' | 'SHORTAGE' | 'LOW_MORALE' | 'NO_HOUSING';
+
+export interface ColonyStats {
+  electricity: Supply;
+  water: Supply;
+  morale: number;
+  income: number;
+  earthIncome: number;
+  miningIncome: number;
+  housing: number;
+  shortage: boolean;
+  arrivalsPerDay: number;
+  arrivalsStatus: ArrivalsStatus;
+  expansion: Expansion | null;
+}
+
+export interface Colony {
+  id: string;
+  day: number;
+  money: number;
+  colonists: number;
+  grid: number;
+  daysWithoutShortage: number;
+  buildings: PlacedBuilding[];
+  stats: ColonyStats;
+}
+
+export const CITY_HALL = 'city_hall';
+
+export function buildingAt(colony: Colony, plot: Plot): PlacedBuilding | undefined {
+  return colony.buildings.find((b) => b.row === plot.row && b.col === plot.col);
+}
+
+export function samePlot(a: Plot | null, b: Plot | null): boolean {
+  return a === b || (!!a && !!b && a.row === b.row && a.col === b.col);
+}

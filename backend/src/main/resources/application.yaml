@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: moon-colony
+  datasource:
+    # Neon: paste the "Java" connection string, which already holds the user and password.
+    # jdbc:postgresql://<host>/<db>?user=<user>&password=<password>&sslmode=require&channelBinding=require
+    url: ${DATABASE_JDBC_URL:jdbc:postgresql://localhost:5432/mooncolony}
+    hikari:
+      maximum-pool-size: 5
+      # Lets a Neon database go to sleep when nobody is playing.
+      minimum-idle: 0
+      idle-timeout: 60000
+  mvc:
+    problemdetails:
+      enabled: true
+
+# What the current version of the game offers out of the full balance file.
+moon:
+  release:
+    max-grid: 7
+    max-building-unlock: 5

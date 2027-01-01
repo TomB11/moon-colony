@@ -1,0 +1,20 @@
+/** Flat inks of an old space adventure comic. The interface uses the same ones in styles.scss. */
+export const INK = 0x17183a;
+export const SUIT = 0xf7f4ff;
+export const STEEL = 0xb4bddb;
+export const STEEL_DARK = 0x6d76a3;
+export const ORANGE = 0xff6b35;
+export const RED = 0xe5384f;
+export const YELLOW = 0xffc93c;
+export const TEAL = 0x35c2b4;
+export const GLASS = 0x9fe8ef;
+export const WATER = 0x3aa8f0;
+export const PANEL_BLUE = 0x2f52c4;
+export const GRASS = 0x58b368;
+export const LEAF = 0x2f8f63;
+export const WOOD = 0xb7794b;
+export const DUST = 0xa9a3bd;
+export const DUST_DARK = 0x777196;
+export const DECK = 0xd6dcf2;
+export const DECK_ALT = 0xc5cde9;
+export const LIT = 0xffe08a;

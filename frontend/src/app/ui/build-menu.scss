@@ -1,0 +1,147 @@
+:host {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: safe center;
+  overflow-x: auto;
+  scrollbar-width: none;
+  pointer-events: none;
+}
+
+.row {
+  display: flex;
+  gap: 6px;
+  padding: 10px 16px 14px;
+  pointer-events: auto;
+}
+
+button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 118px;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  transition: transform 0.15s;
+
+  &:hover,
+  &.on {
+    transform: translateY(-6px);
+  }
+}
+
+/* An embroidered patch: thick border, a ring of stitches, a coloured field for each kind of building. */
+.patch {
+  --field: #6f86e8;
+  display: grid;
+  place-items: center;
+  width: 98px;
+  height: 98px;
+  border: var(--line);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--field) 0 62%, var(--suit) 62.5% 100%);
+  outline: 2px dashed var(--field);
+  outline-offset: -8px;
+
+  img {
+    translate: 0 -7px;
+  }
+
+  &[data-category='utilities'] {
+    --field: #8fb4ff;
+  }
+  &[data-category='housing'] {
+    --field: #b79cf0;
+  }
+  &[data-category='services'] {
+    --field: #ffb59a;
+  }
+  &[data-category='leisure'] {
+    --field: #9fdcae;
+  }
+  &[data-category='industry'] {
+    --field: #ffdc85;
+  }
+}
+
+.on .patch {
+  background: radial-gradient(circle, var(--field) 0 62%, var(--yellow) 62.5% 100%);
+}
+
+.name,
+.cost {
+  border: var(--line);
+  background: var(--caption);
+}
+
+.name {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 36px;
+  margin-top: -18px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.cost {
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: -3px;
+  padding: 0 9px 0 5px;
+  border-radius: 0 0 10px 10px;
+  border-top: 0;
+  background: var(--suit);
+  font-size: 14px;
+  font-weight: 600;
+
+  mc-icon {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.poor {
+  .patch img {
+    filter: grayscale(0.75) opacity(0.7);
+  }
+
+  .cost {
+    color: var(--red);
+  }
+}
+
+@media (max-width: 760px), (max-height: 620px) {
+  .row {
+    padding: 8px 8px 10px;
+  }
+
+  button {
+    width: 96px;
+  }
+
+  .patch {
+    width: 74px;
+    height: 74px;
+    outline-offset: -7px;
+  }
+
+  .patch img {
+    width: 68px;
+    height: 68px;
+  }
+
+  .name {
+    font-size: 12px;
+  }
+}

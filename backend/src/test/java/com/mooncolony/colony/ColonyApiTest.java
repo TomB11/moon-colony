@@ -1,0 +1,109 @@
+package com.mooncolony.colony;
+
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.UUID;
+
+import com.jayway.jsonpath.JsonPath;
+import com.mooncolony.LocalPostgres;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(LocalPostgres.class)
+class ColonyApiTest {
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    private String colony;
+
+    @BeforeEach
+    void newColony() throws Exception {
+        String body = mvc.perform(post("/api/colonies")).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        colony = "/api/colonies/" + JsonPath.read(body, "$.id");
+    }
+
+    @Test
+    void offersTheBuildingsOfThisVersion() throws Exception {
+        mvc.perform(get("/api/game")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.buildings", hasSize(8)))
+                .andExpect(jsonPath("$.buildings[1].nameSk").value("Solárna elektráreň"));
+    }
+
+    @Test
+    void savesEveryChange() throws Exception {
+        send(post(colony + "/buildings"), "{\"type\":\"housing_module\",\"row\":0,\"col\":1}")
+                .andExpect(status().isOk());
+        send(post(colony + "/buildings"), "{\"type\":\"shop\",\"row\":-2,\"col\":2}").andExpect(status().isOk());
+        mvc.perform(delete(colony + "/buildings/-2/2")).andExpect(status().isOk());
+        send(post(colony + "/days"), "{\"fromDay\":0}").andExpect(status().isOk());
+
+        mvc.perform(get(colony)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.day").value(1))
+                .andExpect(jsonPath("$.money").value(1000 - 100 - 125 + 22.5))
+                .andExpect(jsonPath("$.colonists").value(6))
+                .andExpect(jsonPath("$.buildings", hasSize(2)))
+                .andExpect(jsonPath("$.stats.electricity.balance").value(8))
+                .andExpect(jsonPath("$.stats.income").value(23))
+                .andExpect(jsonPath("$.stats.expansion.ready").value(false));
+    }
+
+    @Test
+    void repeatingARequestForTheSameDayDoesNotSkipTime() throws Exception {
+        send(post(colony + "/days"), "{\"fromDay\":0}").andExpect(jsonPath("$.day").value(1));
+        send(post(colony + "/days"), "{\"fromDay\":0}").andExpect(jsonPath("$.day").value(1));
+    }
+
+    @Test
+    void expandsTheDome() throws Exception {
+        mvc.perform(post(colony + "/expansion")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("EXPANSION_NOT_READY"));
+
+        int col = -2;
+        for (String type : new String[] {"solar_plant", "water_pump", "shop", "park"}) {
+            send(post(colony + "/buildings"), "{\"type\":\"%s\",\"row\":1,\"col\":%d}".formatted(type, col++))
+                    .andExpect(status().isOk());
+        }
+        jdbc.sql("UPDATE colony SET money = 2100, colonists = 20, days_without_shortage = 5 WHERE id = ?::uuid")
+                .param(colony.substring(colony.lastIndexOf('/') + 1)).update();
+
+        mvc.perform(post(colony + "/expansion")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.grid").value(7))
+                .andExpect(jsonPath("$.money").value(100))
+                .andExpect(jsonPath("$.stats.expansion").doesNotExist());
+    }
+
+    @Test
+    void explainsRefusals() throws Exception {
+        send(post(colony + "/buildings"), "{\"type\":\"park\",\"row\":0,\"col\":0}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PLOT_TAKEN"));
+        mvc.perform(get("/api/colonies/" + UUID.randomUUID())).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("COLONY_NOT_FOUND"));
+    }
+
+    private ResultActions send(MockHttpServletRequestBuilder request, String json)
+            throws Exception {
+        return mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+}
