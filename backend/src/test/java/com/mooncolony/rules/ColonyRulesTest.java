@@ -255,6 +255,93 @@ class ColonyRulesTest {
     }
 
     @Test
+    void upkeepGrowsWithLevelAndCityHallIsFree() {
+        assertThat(rules.stats(town(0, 5, 5)).upkeep()).isZero();
+        assertThat(rules.stats(town(0, 5, 5, at("shop", 1, 1), at("housing_module", 1, 0))).upkeep()).isEqualTo(4);
+        assertThat(rules.stats(town(0, 5, 5, new PlacedBuilding("shop", 1, 1, 3))).upkeep()).isEqualTo(9);
+    }
+
+    @Test
+    void shortageHalvesEarningsButNotUpkeep() {
+        // City Hall gives 10 electricity and three mines use 12.
+        var mines = town(100, 5, 7, at("regolith_mine", 3, 3), at("regolith_mine", -3, -3),
+                at("regolith_mine", 3, -3));
+        var stats = rules.stats(mines);
+        assertThat(stats.shortage()).isTrue();
+        assertThat(stats.income()).isEqualTo(18);
+        assertThat(stats.upkeep()).isEqualTo(12);
+        assertThat(stats.net()).isEqualTo(6);
+        assertThat(rules.advanceDay(mines).money()).isEqualTo(106);
+    }
+
+    /** Six parks far apart: nothing comes in and 6 goes out each day. */
+    private static Colony parks(double money, double penalty) {
+        var t = town(money, 0, 7, at("park", 3, 3), at("park", 3, 1), at("park", 3, -1), at("park", -3, 3),
+                at("park", -3, 1), at("park", -3, -1), new PlacedBuilding("solar_plant", 0, 3, 1),
+                new PlacedBuilding("water_pump", 0, -3, 1));
+        return new Colony(t.id(), t.day(), money, 0, 7, penalty, 4, ALL_PAID, true, t.buildings());
+    }
+
+    @Test
+    void moneyStopsAtZero() {
+        assertThat(rules.stats(parks(15, 0)).net()).isEqualTo(-10);
+        assertThat(rules.advanceDay(parks(15, 0)).money()).isEqualTo(5);
+        assertThat(rules.advanceDay(parks(5, 0)).money()).isZero();
+    }
+
+    @Test
+    void anUnpaidDayLowersMoraleAndBreaksCalmDays() {
+        var paid = rules.advanceDay(parks(10, 0));
+        assertThat(paid.shortagePenalty()).isZero();
+        assertThat(paid.daysWithoutShortage()).isEqualTo(5);
+        var unpaid = rules.advanceDay(parks(9, 0));
+        assertThat(unpaid.shortagePenalty()).isEqualTo(-2);
+        assertThat(unpaid.daysWithoutShortage()).isZero();
+        assertThat(rules.advanceDay(parks(0, -30)).shortagePenalty()).isEqualTo(-30);
+    }
+
+    @Test
+    void unpaidAndShortageTogetherCountOnce() {
+        var both = town(0, 30, 5, at("park", 1, 1));
+        assertThat(rules.stats(both).shortage()).isTrue();
+        assertThat(rules.stats(both).unpaid()).isTrue();
+        assertThat(rules.advanceDay(both).shortagePenalty()).isEqualTo(-2);
+    }
+
+    @Test
+    void moraleComesBackWhenUpkeepIsPaid() {
+        assertThat(rules.advanceDay(parks(100, -5)).shortagePenalty()).isEqualTo(-3);
+    }
+
+    @Test
+    void saysHowLongMoneyLasts() {
+        assertThat(rules.stats(parks(35, 0)).moneyLastsDays()).isEqualTo(3);
+        assertThat(rules.stats(parks(35, 0)).unpaid()).isFalse();
+        assertThat(rules.stats(parks(9, 0)).moneyLastsDays()).isZero();
+        assertThat(rules.stats(parks(9, 0)).unpaid()).isTrue();
+        assertThat(rules.stats(town(0, 5, 5)).moneyLastsDays()).isNull();
+    }
+
+    @Test
+    void aBusinessWithOneStarEarnsNoMoreThanItsUpkeep() {
+        var balance = Balance.load();
+        for (var type : rules.availableBuildings()) {
+            if (balance.stars().rules().containsKey(type.id()) && type.income() > 0) {
+                assertThat(type.income() * 0.5).as(type.id()).isLessThanOrEqualTo(type.upkeep());
+                assertThat(type.income()).as(type.id()).isGreaterThan(type.upkeep());
+            }
+        }
+    }
+
+    @Test
+    void previewsTellTheUpkeep() {
+        var colony = town(1000, 5, 5, at("shop", 1, 1));
+        assertThat(on(rules.previewPlots(colony, "park"), 2, 2).effect().upkeep()).isEqualTo(-1);
+        assertThat(rules.previewUpgrade(colony, at("shop", 1, 1)).effect().upkeep()).isEqualTo(-3);
+        assertThat(rules.contribution(colony, at("shop", 1, 1)).upkeep()).isEqualTo(-3);
+    }
+
+    @Test
     void contributionIsWhatTheColonyWouldLose() {
         var shop = at("shop", 1, 1);
         var gives = rules.contribution(town(0, 10, 5, shop, at("housing_module", 1, 0)), shop);

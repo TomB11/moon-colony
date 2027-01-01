@@ -125,6 +125,17 @@ class MissionsTest {
     }
 
     @Test
+    void emergencyComesOnceWhenTheColonyLosesMoney() {
+        // The shop earns 4 and costs 3, the park costs 1 and the pump 2.
+        var losing = colony(100, 5, balance.missions().size(), at("shop", 1, 1, 1), at("park", -2, -2, 1),
+                at("water_pump", 2, -2, 1));
+        assertThat(rules.stats(losing).income()).isPositive();
+        var saved = rules.advanceDay(losing);
+        assertThat(saved.money()).isEqualTo(398);
+        assertThat(rules.advanceDay(saved).money()).isEqualTo(396);
+    }
+
+    @Test
     void noEmergencyWithIncomeOrEnoughMoney() {
         assertThat(rules.advanceDay(colony(250, 5, 0)).emergencyUsed()).isFalse();
         assertThat(rules.advanceDay(colony(0, 5, 0, at("shop", 1, 1, 1))).emergencyUsed()).isFalse();

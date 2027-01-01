@@ -61,7 +61,7 @@ class ColonyApiTest {
 
         mvc.perform(get(colony)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.day").value(1))
-                .andExpect(jsonPath("$.money").value(800 - 100 - 125))
+                .andExpect(jsonPath("$.money").value(800 - 100 - 125 - 1))
                 .andExpect(jsonPath("$.colonists").value(5))
                 .andExpect(jsonPath("$.buildings", hasSize(2)))
                 .andExpect(jsonPath("$.stats.electricity.balance").value(8))
@@ -101,7 +101,7 @@ class ColonyApiTest {
         }
         mvc.perform(get(colony)).andExpect(jsonPath("$.day").value(1))
                 .andExpect(jsonPath("$.missionsDone").value(1))
-                .andExpect(jsonPath("$.money").value(750))
+                .andExpect(jsonPath("$.money").value(748))
                 .andExpect(jsonPath("$.mission.number").value(2));
     }
 
@@ -117,7 +117,7 @@ class ColonyApiTest {
         set("mission = 0, money = 0");
         send(post(colony + "/days"), "{\"fromDay\":0}").andExpect(status().isOk());
         mvc.perform(get(colony)).andExpect(jsonPath("$.missionsDone").value(4))
-                .andExpect(jsonPath("$.money").value(750 + 18));
+                .andExpect(jsonPath("$.money").value(750 + 18 - 13));
     }
 
     @Test

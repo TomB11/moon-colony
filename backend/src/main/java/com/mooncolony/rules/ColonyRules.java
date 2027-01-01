@@ -53,24 +53,28 @@ public class ColonyRules {
                 false, List.of(new PlacedBuilding(CITY_HALL, 0, 0)));
     }
 
-    /** Order matters: income, shortage check, shortage penalty, colonists, missions, then the emergency delivery. */
+    /**
+     * Order matters: income and upkeep, shortage check, penalty, colonists, missions, then the emergency delivery. A day
+     * without money for the upkeep is as bad for morale as a shortage; both at once count as one.
+     */
     public Colony advanceDay(Colony colony) {
         var before = stats(colony);
         var shortage = balance.shortage();
 
-        double penalty = before.shortage()
+        boolean bad = before.shortage() || before.unpaid();
+        double penalty = bad
                 ? Math.max(shortage.moraleFloor(), colony.shortagePenalty() + shortage.moralePerDay())
                 : Math.min(0, colony.shortagePenalty() + shortage.recoveryPerDay());
-        int calmDays = before.shortage() ? 0 : colony.daysWithoutShortage() + 1;
+        int calmDays = bad ? 0 : colony.daysWithoutShortage() + 1;
 
-        var changed = new Colony(colony.id(), colony.day() + 1, colony.money() + before.income(), colony.colonists(),
-                colony.grid(), penalty, calmDays, colony.mission(), colony.emergencyUsed(), colony.buildings());
+        var changed = new Colony(colony.id(), colony.day() + 1,
+                Math.max(0, colony.money() + before.net()), colony.colonists(), colony.grid(), penalty, calmDays, colony.mission(), colony.emergencyUsed(), colony.buildings());
         int arrivals = stats(changed).arrivalsPerDay();
         var next = missions.settle(new Colony(changed.id(), changed.day(), changed.money(),
                 changed.colonists() + arrivals, changed.grid(), changed.shortagePenalty(),
                 changed.daysWithoutShortage(), changed.mission(), changed.emergencyUsed(), changed.buildings()));
         var emergency = balance.emergency();
-        boolean stuck = before.income() == 0 && next.money() < emergency.moneyBelow();
+        boolean stuck = before.net() <= 0 && next.money() < emergency.moneyBelow();
         return stuck && !next.emergencyUsed() ? next.withEmergency(emergency.amount()) : next;
     }
 
@@ -259,11 +263,14 @@ public class ColonyRules {
 
         double morale = town.morale();
         double income = town.income() * (shortage ? balance.shortage().incomeFactor() : 1);
+        double upkeep = sum(colony, BuildingType::upkeep);
+        double net = income - upkeep;
         int housing = (int) sum(colony, BuildingType::housing);
 
         int arrivals = arrivals(colony.colonists(), housing, morale, shortage);
-        return new ColonyStats(electricity, water, morale, homes(colony), income, housing, shortage, arrivals,
-                arrivalsStatus(arrivals, morale, shortage), expansionStatus(colony, morale));
+        return new ColonyStats(electricity, water, morale, homes(colony), income, upkeep,
+                net < 0 ? (Integer) (int) Math.floor(colony.money() / -net) : null, colony.money() + net < 0, housing,
+                shortage, arrivals, arrivalsStatus(arrivals, morale, shortage), expansionStatus(colony, morale));
     }
 
     /** How many colonists come in a day; negative when they leave. */
@@ -318,7 +325,7 @@ public class ColonyRules {
     /** The figures that a change is measured by, before any shortage. */
     private Effect totals(Colony colony) {
         var town = town(colony);
-        return new Effect(town.income(), sum(colony, BuildingType::housing),
+        return new Effect(town.income(), 0 - sum(colony, BuildingType::upkeep), sum(colony, BuildingType::housing),
                 sum(colony, BuildingType::electricity) + town.dustOnSolar(), sum(colony, BuildingType::water),
                 town.morale(), town.industryTogether(), town.dustOnSolar());
     }

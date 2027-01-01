@@ -39,7 +39,7 @@ public record Balance(
 
     public record Time(double secondsPerDay, List<Integer> speeds) {}
 
-    /** Money that Earth sends once to a colony that earns nothing and has less than {@code moneyBelow}. */
+    /** Money that Earth sends once to a colony that gains nothing in a day and has less than {@code moneyBelow}. */
     public record Emergency(double moneyBelow, double amount) {}
 
     /**
@@ -150,11 +150,11 @@ public record Balance(
     public record Expansion(int from, int to, int colonists, double morale, double cost) {}
 
     /**
-     * Figures at level 1. Electricity and water are positive when produced and negative when used. {@code upgradeCosts}
+     * Figures at level 1. {@code upkeep} is paid every day. Electricity and water are positive when produced and negative when used. {@code upgradeCosts}
      * are the prices of level 2, level 3 and so on. {@code requiresBuilding} may be null.
      */
     public record BuildingType(String id, String nameEn, String nameSk, String category, int unlock, double cost,
-                               double income, double electricity, double water, int housing,
+                               double income, double upkeep, double electricity, double water, int housing,
                                List<Double> upgradeCosts, String requiresBuilding) {
 
         /** {@code rule} is a building id, or {@code category:} and a category. */
