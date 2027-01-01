@@ -205,6 +205,22 @@ export class MoonScene {
     });
   }
 
+  /** Where the top of the building on a plot is on the canvas, in CSS pixels. Null when it cannot be seen. */
+  anchor(plot: Plot): { x: number; y: number } | null {
+    const standing = [...this.standing.values()].find(
+      (s) => !s.leaving && s.building.row === plot.row && s.building.col === plot.col,
+    );
+    if (!standing) {
+      return null;
+    }
+    const top = new THREE.Box3().setFromObject(standing.model.object).max.y;
+    const at = new THREE.Vector3(plot.col * PLOT_SIZE, top, plot.row * PLOT_SIZE).project(this.camera);
+    if (Math.abs(at.x) > 1 || Math.abs(at.y) > 1 || at.z > 1) {
+      return null;
+    }
+    return { x: ((at.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - at.y) / 2) * this.canvas.clientHeight };
+  }
+
   /** Colours the plots by how well they suit the chosen building; an empty list clears them. */
   tintPlots(plots: (Plot & { verdict: Verdict })[]): void {
     this.dome.tint(new Map(plots.map((p) => [`${p.row},${p.col}`, PLOT_TINTS[p.verdict]])));
