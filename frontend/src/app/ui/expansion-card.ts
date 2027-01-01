@@ -52,10 +52,10 @@ import { Icon } from './icon';
     li mc-icon {
       width: 18px;
       height: 18px;
-      color: #7a82b3;
+      color: var(--text-soft);
     }
     li.met mc-icon {
-      color: var(--teal);
+      color: var(--good);
     }
     .action {
       width: 100%;

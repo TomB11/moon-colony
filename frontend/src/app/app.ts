@@ -12,12 +12,17 @@ import { Hud } from './ui/hud';
   imports: [BuildMenu, BuildingCard, ColonyMap, ExpansionCard, Hud],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    '(document:keydown.escape)': 'store.chooseBlueprint(null)',
+    '(document:keydown.escape)': 'escape()',
     '(document:visibilitychange)': 'store.scheduleDay()',
   },
   template: `
     <mc-colony-map />
-    @if (store.colony()) {
+    @if (store.landing()) {
+      <div class="opening">
+        <p class="name">Moon Colony</p>
+        <button type="button" class="action caption" (click)="store.landingShown()">{{ texts.get('skip') }}</button>
+      </div>
+    } @else if (store.colony()) {
       <mc-hud />
       <aside>
         <mc-expansion-card />
@@ -41,6 +46,45 @@ import { Hud } from './ui/hud';
     </div>
   `,
   styles: `
+    mc-hud,
+    aside,
+    mc-build-menu {
+      animation: appear 0.6s ease-out;
+    }
+    @keyframes appear {
+      from {
+        opacity: 0;
+      }
+    }
+    .opening {
+      position: absolute;
+      inset: auto 0 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      padding: 28px 32px;
+      pointer-events: none;
+    }
+    .opening .name {
+      font-size: clamp(30px, 5vw, 54px);
+      font-weight: 600;
+      line-height: 1;
+      text-shadow: 0 2px 24px rgb(0 0 0 / 70%);
+      animation: title 7s ease-in-out both;
+    }
+    @keyframes title {
+      0%,
+      100% {
+        opacity: 0;
+      }
+      20%,
+      75% {
+        opacity: 1;
+      }
+    }
+    .opening button {
+      pointer-events: auto;
+    }
     aside {
       position: absolute;
       top: 112px;
@@ -95,5 +139,13 @@ export class App {
 
   constructor() {
     void this.store.start();
+  }
+
+  protected escape(): void {
+    if (this.store.landing()) {
+      this.store.landingShown();
+    } else {
+      this.store.chooseBlueprint(null);
+    }
   }
 }

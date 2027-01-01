@@ -5,7 +5,7 @@ import { Texts } from '../game/texts';
 import { drawPortraits } from '../scene/moon-scene';
 import { Icon } from './icon';
 
-/** The buildings to choose from, as a row of mission patches. */
+/** The buildings to choose from, each with its picture and price. */
 @Component({
   selector: 'mc-build-menu',
   imports: [Icon],
@@ -15,14 +15,13 @@ import { Icon } from './icon';
       @for (type of types(); track type.id) {
         <button
           type="button"
+          class="caption"
           [class.on]="store.blueprint() === type"
           [class.poor]="type.cost > (store.colony()?.money ?? 0)"
           [attr.aria-pressed]="store.blueprint() === type"
           (click)="store.chooseBlueprint(store.blueprint() === type ? null : type)"
         >
-          <span class="patch" [attr.data-category]="type.category">
-            <img [src]="portraits()[type.id]" alt="" width="92" height="92" />
-          </span>
+          <img [src]="portraits()[type.id]" alt="" width="124" height="84" />
           <span class="name">{{ texts.name(type) }}</span>
           <span class="cost"><mc-icon name="money" />{{ texts.number(type.cost) }}</span>
         </button>

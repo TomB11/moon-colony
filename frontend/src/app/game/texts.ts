@@ -31,8 +31,8 @@ const TEXTS = {
   demolish: ['Zbúrať, vráti sa {n}', 'Demolish and get {n} back'],
   demolishSure: ['Naozaj zbúrať?', 'Really demolish?'],
   cityHallNote: [
-    'Vznikla z rakety, ktorou ste prileteli. Zostane tu navždy.',
-    'Made from the rocket you arrived in. It stays here for good.',
+    'Priletela zložená v rakete, ktorá stojí vedľa nej. Zostane tu navždy.',
+    'It arrived folded inside the rocket that stands beside it. It stays here for good.',
   ],
   expandTitle: ['Rozšírenie kupoly na {n} × {n}', 'Expand the dome to {n} × {n}'],
   needColonists: ['{have} z {n} kolonistov', '{have} of {n} colonists'],
@@ -70,6 +70,7 @@ const TEXTS = {
   newColonySure: ['Začať odznova? Stará kolónia sa zavrie.', 'Start again? The old colony will be closed.'],
   yes: ['Áno, začať', 'Yes, start'],
   no: ['Nie', 'No'],
+  skip: ['Preskočiť', 'Skip'],
   loading: ['Pristávame na Mesiaci', 'Landing on the Moon'],
   offline: [
     'Spojenie so serverom vypadlo. Hra je pozastavená a všetko doteraz je uložené.',
