@@ -44,7 +44,7 @@ public class ColonyRules {
 
     /** Buildings that the player can choose from in this version, City Hall included. */
     public List<BuildingType> availableBuildings() {
-        return balance.buildings().stream().filter(b -> b.unlock() <= limits.maxBuildingUnlock()).toList();
+        return balance.buildings().stream().filter(limits::offers).toList();
     }
 
     public Colony newColony(UUID id) {
@@ -79,7 +79,7 @@ public class ColonyRules {
         if (typeId.equals(CITY_HALL)) {
             throw new RuleViolation(Code.CITY_HALL_FIXED);
         }
-        if (type.unlock() > Math.min(colony.grid(), limits.maxBuildingUnlock())) {
+        if (type.unlock() > colony.grid() || !limits.offers(type)) {
             throw new RuleViolation(Code.BUILDING_LOCKED);
         }
         if (type.requiresBuilding() != null && !has(colony, type.requiresBuilding())) {

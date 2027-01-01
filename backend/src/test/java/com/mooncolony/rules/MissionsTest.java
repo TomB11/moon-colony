@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import com.mooncolony.rules.Balance.Mission;
@@ -16,7 +17,7 @@ class MissionsTest {
 
     private final Balance balance = Balance.load();
     private final Missions missions = new Missions(balance);
-    private final ColonyRules rules = new ColonyRules(balance, new ReleaseLimits(7, 5));
+    private final ColonyRules rules = new ColonyRules(balance, new ReleaseLimits(7, 5, Set.of()));
     private final Colony start = rules.newColony(UUID.randomUUID());
 
     @Test

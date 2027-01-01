@@ -47,7 +47,7 @@ class ColonyApiTest {
     @Test
     void offersTheBuildingsOfThisVersion() throws Exception {
         mvc.perform(get("/api/game")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.buildings", hasSize(8)))
+                .andExpect(jsonPath("$.buildings", hasSize(12)))
                 .andExpect(jsonPath("$.buildings[1].nameSk").value("Solárna elektráreň"));
     }
 
@@ -153,7 +153,7 @@ class ColonyApiTest {
                 .andExpect(jsonPath("$.grid").value(7))
                 .andExpect(jsonPath("$.money").value(100))
                 .andExpect(jsonPath("$.buildings[4].stars.count").value(3))
-                .andExpect(jsonPath("$.stats.expansion").doesNotExist());
+                .andExpect(jsonPath("$.stats.expansion.to").value(9));
     }
 
     @Test

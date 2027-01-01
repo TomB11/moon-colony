@@ -2,10 +2,12 @@ package com.mooncolony.rules;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -26,13 +28,55 @@ class ColonyRulesTest {
     /** Past the last mission, so that rewards do not mix into the figures. */
     private static final int ALL_PAID = Balance.load().missions().size();
 
-    private final ColonyRules rules = new ColonyRules(Balance.load(), new ReleaseLimits(7, 5));
+    private final ColonyRules rules = new ColonyRules(Balance.load(),
+            new ReleaseLimits(9, 5, Set.of("school", "small_office", "office_tower", "company_hq")));
     private final Colony start = rules.newColony(UUID.randomUUID());
 
     @Test
-    void firstVersionOffersTheEightStartingBuildings() {
-        assertThat(rules.availableBuildings()).extracting(BuildingType::id).containsExactly("city_hall", "solar_plant",
-                "water_pump", "housing_module", "shop", "restaurant", "park", "regolith_mine");
+    void offersOfficesAndSchoolButNoOtherLaterBuilding() {
+        assertThat(rules.availableBuildings()).extracting(BuildingType::id).containsExactlyInAnyOrder("city_hall",
+                "solar_plant", "water_pump", "housing_module", "shop", "restaurant", "park", "regolith_mine", "school",
+                "small_office", "office_tower", "company_hq");
+        assertRefused(Code.BUILDING_LOCKED, () -> rules.build(town(5000, 5, 7), "hospital", 1, 1));
+    }
+
+    @Test
+    void officesAndSchoolWaitForTheSevenDome() {
+        for (String type : List.of("school", "small_office")) {
+            assertRefused(Code.BUILDING_LOCKED, () -> rules.build(town(5000, 5, 5), type, 1, 1));
+            assertThat(rules.build(town(5000, 5, 7), type, 1, 1).buildings()).hasSize(2);
+        }
+    }
+
+    @Test
+    void officesComeInOrder() {
+        assertRefused(Code.REQUIRES_BUILDING, () -> rules.build(town(9000, 5, 7), "office_tower", 1, 1));
+        var small = town(9000, 5, 7, at("small_office", 1, 1));
+        assertRefused(Code.REQUIRES_BUILDING, () -> rules.build(small, "company_hq", 1, 2));
+        assertThat(rules.build(rules.build(small, "office_tower", 1, 2), "company_hq", 1, 3).buildings()).hasSize(4);
+    }
+
+    @Test
+    void officeEarnsByItsCompanions() {
+        var office = at("small_office", 1, 1);
+        assertThat(rules.contribution(town(0, 5, 7, office), office).income()).isEqualTo(30);
+        var busy = town(0, 5, 7, office, at("restaurant", 0, 1), at("park", 1, 0), at("shop", 1, 2),
+                at("solar_plant", -2, -2));
+        assertThat(rules.stars(busy, office).count()).isEqualTo(5);
+        assertThat(rules.stars(busy, at("restaurant", 0, 1)).companions()).isEqualTo(1);
+        assertThat(rules.stats(busy).income()).isEqualTo(Math.floor(60 + 15 + 7.5));
+    }
+
+    @Test
+    void levelThreeIsReachable() {
+        var hall = new PlacedBuilding("city_hall", 0, 0, 2);
+        var solar = new PlacedBuilding("solar_plant", 3, 3, 2);
+        var buildings = List.of(hall, solar, at("housing_module", 1, 0), at("shop", 1, 1), at("school", 2, 0));
+        var nine = new Colony(UUID.randomUUID(), 10, 9000, 70, 9, 0, 0, ALL_PAID, false, buildings);
+        var grown = rules.upgrade(nine, 0, 0);
+        assertThat(rules.previewUpgrade(nine, hall).conditions()).noneMatch(Condition::later);
+        assertThat(rules.upgrade(grown, 3, 3).buildings()).contains(new PlacedBuilding("solar_plant", 3, 3, 3));
+        assertRefused(Code.UPGRADE_CONDITIONS, () -> rules.upgrade(rules.demolish(grown, 2, 0), 3, 3));
     }
 
     @Test
@@ -137,7 +181,8 @@ class ColonyRulesTest {
 
         assertThat(rules.previewUpgrade(ready, hall).effect().housing()).isEqualTo(5);
         assertThat(rules.previewUpgrade(grown, new PlacedBuilding("city_hall", 0, 0, 2)).conditions())
-                .filteredOn(Condition::later).extracting(Condition::kind).containsExactly(ConditionKind.GRID);
+                .filteredOn(c -> c.kind() == ConditionKind.GRID).extracting(Condition::met, Condition::later)
+                .containsExactly(tuple(false, false));
         assertThat(rules.previewUpgrade(grown, new PlacedBuilding("city_hall", 0, 0, 3))).isNull();
     }
 
@@ -229,7 +274,7 @@ class ColonyRulesTest {
     }
 
     @Test
-    void domeExpandsOnceEveryConditionIsMetAndStopsAtTheReleaseLimit() {
+    void domeGrowsToNineAndStops() {
         // The home stands beside the shop.
         String[] town = {"solar_plant", "water_pump", "housing_module", "shop"};
         assertRefused(Code.EXPANSION_NOT_READY, () -> rules.expand(colony(2000, 19, 5, 5, town)));
@@ -241,8 +286,15 @@ class ColonyRulesTest {
         var expanded = rules.expand(colony(2000, 20, 5, 5, town));
         assertThat(expanded.grid()).isEqualTo(7);
         assertThat(expanded.money()).isZero();
-        assertThat(rules.stats(expanded).expansion()).isNull();
+        assertThat(rules.stats(expanded).expansion().to()).isEqualTo(9);
         assertRefused(Code.EXPANSION_NOT_READY, () -> rules.expand(expanded));
+
+        String[] larger = {"solar_plant", "school", "housing_module", "shop"};
+        assertRefused(Code.EXPANSION_NOT_READY, () -> rules.expand(colony(10000, 59, 7, 5, larger)));
+        var nine = rules.expand(colony(10000, 60, 7, 5, larger));
+        assertThat(nine.grid()).isEqualTo(9);
+        assertThat(rules.stats(nine).expansion()).isNull();
+        assertRefused(Code.EXPANSION_NOT_READY, () -> rules.expand(nine));
     }
 
     private static PlacedBuilding at(String type, int row, int col) {

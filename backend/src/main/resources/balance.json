@@ -424,6 +424,57 @@
     9000
    ],
    "requires_building": "metal_mine"
+  },
+  {
+   "id": "small_office",
+   "name_en": "Small office",
+   "name_sk": "Malá kancelária",
+   "category": "offices",
+   "unlock": 7,
+   "cost": 600,
+   "income": 40,
+   "electricity": -6,
+   "water": 0,
+   "housing": 0,
+   "upgrade_costs": [
+    900,
+    1200
+   ],
+   "requires_building": null
+  },
+  {
+   "id": "office_tower",
+   "name_en": "Office tower",
+   "name_sk": "Kancelárska veža",
+   "category": "offices",
+   "unlock": 7,
+   "cost": 1400,
+   "income": 100,
+   "electricity": -14,
+   "water": 0,
+   "housing": 0,
+   "upgrade_costs": [
+    2100,
+    2800
+   ],
+   "requires_building": "small_office"
+  },
+  {
+   "id": "company_hq",
+   "name_en": "Company headquarters",
+   "name_sk": "Centrála firmy",
+   "category": "offices",
+   "unlock": 7,
+   "cost": 3000,
+   "income": 220,
+   "electricity": -28,
+   "water": 0,
+   "housing": 0,
+   "upgrade_costs": [
+    4500,
+    6000
+   ],
+   "requires_building": "office_tower"
   }
  ],
  "version": 3,
@@ -571,6 +622,48 @@
      [
       "shop",
       "restaurant"
+     ]
+    ]
+   },
+   "small_office": {
+    "homes": false,
+    "companions": [
+     [
+      "restaurant"
+     ],
+     [
+      "park"
+     ],
+     [
+      "shop"
+     ]
+    ]
+   },
+   "office_tower": {
+    "homes": false,
+    "companions": [
+     [
+      "restaurant"
+     ],
+     [
+      "park"
+     ],
+     [
+      "shop"
+     ]
+    ]
+   },
+   "company_hq": {
+    "homes": false,
+    "companions": [
+     [
+      "restaurant"
+     ],
+     [
+      "park"
+     ],
+     [
+      "shop"
      ]
     ]
    }
