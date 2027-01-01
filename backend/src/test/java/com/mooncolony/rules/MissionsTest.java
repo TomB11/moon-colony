@@ -27,7 +27,7 @@ class MissionsTest {
         assertThat(status.number()).isEqualTo(1);
         assertThat(status.of()).isEqualTo(16);
         assertThat(status.id()).isEqualTo("two_homes");
-        assertThat(status.reward()).isEqualTo(200);
+        assertThat(status.reward()).isEqualTo(150);
         assertThat(status.progress()).containsExactly(new Progress("HAS", 0, 2));
     }
 
@@ -37,14 +37,14 @@ class MissionsTest {
         assertThat(one.money()).isEqualTo(700);
         assertThat(missions.status(one).progress()).containsExactly(new Progress("HAS", 1, 2));
         var two = rules.build(one, "housing_module", 0, 2);
-        assertThat(two.money()).isEqualTo(800);
+        assertThat(two.money()).isEqualTo(750);
         assertThat(missions.status(two).id()).isEqualTo("power_and_water");
     }
 
     @Test
     void paysEveryMissionAlreadyMet() {
         var settled = missions.settle(oldTown());
-        assertThat(settled.money()).isEqualTo(200 + 250 + 300 + 300);
+        assertThat(settled.money()).isEqualTo(150 + 200 + 200 + 200);
         assertThat(missions.status(settled).number()).isEqualTo(5);
         assertThat(missions.settle(settled)).isEqualTo(settled);
     }
@@ -59,7 +59,7 @@ class MissionsTest {
         var two = rules.build(rules.build(start, "housing_module", 0, 1), "housing_module", 0, 2);
         var less = rules.demolish(two, 0, 2);
         assertThat(missions.status(less).number()).isEqualTo(2);
-        assertThat(rules.build(less, "housing_module", 0, 2).money()).isEqualTo(750);
+        assertThat(rules.build(less, "housing_module", 0, 2).money()).isEqualTo(700);
     }
 
     @Test
@@ -135,7 +135,7 @@ class MissionsTest {
         var homes = colony(0, 5, 0, at("housing_module", 0, 1, 1), at("housing_module", 0, 2, 1),
                 at("solar_plant", 1, 0, 1), at("water_pump", 1, 1, 1));
         var next = rules.advanceDay(homes);
-        assertThat(next.money()).isEqualTo(450);
+        assertThat(next.money()).isEqualTo(350);
         assertThat(next.emergencyUsed()).isFalse();
     }
 

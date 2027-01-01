@@ -59,12 +59,12 @@ class ColonyRulesTest {
     @Test
     void officeEarnsByItsCompanions() {
         var office = at("small_office", 1, 1);
-        assertThat(rules.contribution(town(0, 5, 7, office), office).income()).isEqualTo(30);
+        assertThat(rules.contribution(town(0, 5, 7, office), office).income()).isEqualTo(22);
         var busy = town(0, 5, 7, office, at("restaurant", 0, 1), at("park", 1, 0), at("shop", 1, 2),
                 at("solar_plant", -2, -2));
         assertThat(rules.stars(busy, office).count()).isEqualTo(5);
         assertThat(rules.stars(busy, at("restaurant", 0, 1)).companions()).isEqualTo(1);
-        assertThat(rules.stats(busy).income()).isEqualTo(Math.floor(60 + 15 + 7.5));
+        assertThat(rules.stats(busy).income()).isEqualTo(Math.floor(45 + 10 + 4.5));
     }
 
     @Test
@@ -122,8 +122,8 @@ class ColonyRulesTest {
         var town = town(1000, 5, 5, at("regolith_mine", 0, -2));
         var mines = rules.previewPlots(town, "regolith_mine");
         assertThat(mines).hasSize(25);
-        assertThat(on(mines, 1, -2).effect().income()).isEqualTo(20 + 2 + 2);
-        assertThat(on(mines, 1, -2).effect().industryTogether()).isEqualTo(4);
+        assertThat(on(mines, 1, -2).effect().income()).isEqualTo(Math.floor(2 * 13.2) - 12);
+        assertThat(on(mines, 1, -2).effect().industryTogether()).isEqualTo(2);
         assertThat(on(mines, 1, 1).tooCloseTo()).isEqualTo("city_hall");
         assertThat(on(mines, 0, 0).refusal()).isEqualTo(Code.PLOT_TAKEN);
         assertThat(on(rules.previewPlots(town, "solar_plant"), 1, -1).effect().electricity()).isEqualTo(10);
@@ -259,7 +259,7 @@ class ColonyRulesTest {
         var shop = at("shop", 1, 1);
         var gives = rules.contribution(town(0, 10, 5, shop, at("housing_module", 1, 0)), shop);
         assertThat(gives.morale()).isEqualTo(25);
-        assertThat(gives.income()).isEqualTo(10);
+        assertThat(gives.income()).isEqualTo(6);
     }
 
     @Test
@@ -277,13 +277,13 @@ class ColonyRulesTest {
     void domeGrowsToNineAndStops() {
         // The home stands beside the shop.
         String[] town = {"solar_plant", "water_pump", "housing_module", "shop"};
-        assertRefused(Code.EXPANSION_NOT_READY, () -> rules.expand(colony(2000, 19, 5, 5, town)));
-        assertRefused(Code.EXPANSION_NOT_READY, () -> rules.expand(colony(1999, 20, 5, 5, town)));
-        assertRefused(Code.EXPANSION_NOT_READY, () -> rules.expand(colony(2000, 20, 5, 4, town)));
+        assertRefused(Code.EXPANSION_NOT_READY, () -> rules.expand(colony(2500, 19, 5, 5, town)));
+        assertRefused(Code.EXPANSION_NOT_READY, () -> rules.expand(colony(2499, 20, 5, 5, town)));
+        assertRefused(Code.EXPANSION_NOT_READY, () -> rules.expand(colony(2500, 20, 5, 4, town)));
         assertRefused(Code.EXPANSION_NOT_READY,
-                () -> rules.expand(colony(2000, 20, 5, 5, "solar_plant", "water_pump", "housing_module")));
+                () -> rules.expand(colony(2500, 20, 5, 5, "solar_plant", "water_pump", "housing_module")));
 
-        var expanded = rules.expand(colony(2000, 20, 5, 5, town));
+        var expanded = rules.expand(colony(2500, 20, 5, 5, town));
         assertThat(expanded.grid()).isEqualTo(7);
         assertThat(expanded.money()).isZero();
         assertThat(rules.stats(expanded).expansion().to()).isEqualTo(9);

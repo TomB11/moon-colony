@@ -1,6 +1,6 @@
 # Misie, požiadavky domov, hviezdičky a kancelárie
 
-Stav: čaká na schválenie. Všetky čísla sú prvý odhad a doladia sa simulátorom.
+Stav: schválené. Čísla sú po vyvážení simulátorom.
 
 Značky: **[T]** rozhodol Tomáš, **[N]** návrh, ktorý ešte môže zmeniť.
 
@@ -36,7 +36,7 @@ neovplyvňuje a to ostáva.
 
 ## 2. Peniaze a misie
 
-- Začiatočná suma je 800. Denné peniaze zo Zeme sa rušia.
+- Začiatočná suma je 800 a rozšírenie na 7×7 stojí 2500. Denné peniaze zo Zeme sa rušia.
 - Denný príjem tvoria bane, obchody, reštaurácie a kancelárie. Pri nedostatku vody alebo elektriny je polovičný.
 - Aktívna je vždy jedna misia. Po splnení príde hneď odmena a ďalšia misia. [T]
 - Misie sa kontrolujú po každej akcii aj po každom dni. Ak je nová misia už splnená, hneď sa vyplatí tiež.
@@ -44,22 +44,22 @@ neovplyvňuje a to ostáva.
 
 | # | Misia | Odmena |
 |---|---|---|
-| 1 | Maj 2 domy | 200 |
-| 2 | Maj solárnu elektráreň a vodné čerpadlo | 250 |
-| 3 | Maj dom so splnenými požiadavkami | 300 |
-| 4 | Maj baňu na regolit | 300 |
-| 5 | Maj 10 kolonistov | 300 |
-| 6 | Vylepši City Hall na úroveň 2 | 500 |
-| 7 | Maj dom úrovne 2 so splnenými požiadavkami | 500 |
-| 8 | Maj budovu so 4 hviezdičkami | 600 |
-| 9 | Maj 20 kolonistov a morálku 65 | 1000 |
-| 10 | Rozšír kupolu na 7×7 | 1500 |
-| 11 | Postav malú kanceláriu | 600 |
-| 12 | Maj kanceláriu so 4 hviezdičkami | 800 |
-| 13 | Maj 50 kolonistov a morálku 70 | 2000 |
-| 14 | Rozšír kupolu na 9×9 | 3000 |
-| 15 | Vylepši City Hall na úroveň 3 | 2000 |
-| 16 | Maj dom úrovne 3 so splnenými požiadavkami | 3000 |
+| 1 | Maj 2 domy | 150 |
+| 2 | Maj solárnu elektráreň a vodné čerpadlo | 200 |
+| 3 | Maj dom so splnenými požiadavkami | 200 |
+| 4 | Maj baňu na regolit | 200 |
+| 5 | Maj 10 kolonistov | 200 |
+| 6 | Vylepši City Hall na úroveň 2 | 300 |
+| 7 | Maj dom úrovne 2 so splnenými požiadavkami | 200 |
+| 8 | Maj budovu so 4 hviezdičkami | 200 |
+| 9 | Maj 20 kolonistov a morálku 65 | 250 |
+| 10 | Rozšír kupolu na 7×7 | 1000 |
+| 11 | Postav malú kanceláriu | 500 |
+| 12 | Maj kanceláriu so 4 hviezdičkami | 600 |
+| 13 | Maj 50 kolonistov a morálku 70 | 1200 |
+| 14 | Rozšír kupolu na 9×9 | 2000 |
+| 15 | Vylepši City Hall na úroveň 3 | 1500 |
+| 16 | Maj dom úrovne 3 so splnenými požiadavkami | 2000 |
 
 Po poslednej misii hra pokračuje a karta oznámi, že Zem zatiaľ nemá ďalšie úlohy. [N]
 
@@ -112,14 +112,14 @@ Majú ich obchod, reštaurácia, park a kancelárie. Každá začína na 2 a vý
 
 | Hviezdičky | Zárobok | Vylepšenie |
 |---|---|---|
-| 1 | 50 % | nie |
-| 2 | 75 % | nie |
-| 3 | 100 % | na úroveň 2 |
-| 4 | 125 % | na úroveň 3 |
-| 5 | 150 % | na úroveň 3 |
+| 1 | 50 % | 150 |
+| 2 | 75 % | 200 |
+| 3 | 100 % | 200 |
+| 4 | 125 % | 200 |
+| 5 | 150 % | 200 |
 
 - Hviezdičky určujú zárobok aj možnosť vylepšenia. [T]
-- Základný zárobok je 10 za deň v obchode a 15 v reštaurácii, vynásobený úrovňou. Park nezarába.
+- Základný zárobok je 6 za deň v obchode, 10 v reštaurácii a 12 v bani na regolit, vynásobený úrovňou. Park nezarába.
 - Nahrádzajú dnešnú podmienku počtu kolonistov. Budova stále nesmie mať vyššiu úroveň ako City Hall.
 - Ak hviezdičky klesnú, úroveň budovy ostáva.
 
@@ -129,9 +129,9 @@ Nová kategória v ponuke budov, dostupná od kupoly 7×7. [T] Čísla sú pre �
 
 | Budova | Cena | Zárobok za deň | Elektrina | Najprv treba |
 |---|---|---|---|---|
-| Malá kancelária | 600 | 40 | −6 | – |
-| Kancelárska veža | 1400 | 100 | −14 | malú kanceláriu |
-| Centrála firmy | 3000 | 220 | −28 | kancelársku vežu |
+| Malá kancelária | 600 | 30 | −6 | – |
+| Kancelárska veža | 1400 | 70 | −14 | malú kanceláriu |
+| Centrála firmy | 3000 | 150 | −28 | kancelársku vežu |
 
 - Vylepšenia stoja 1,5-násobok a 2-násobok ceny.
 - Sú to najvyššie budovy v kolónii, musia sa však zmestiť pod kupolu. Každá má vlastný 3D model.
@@ -162,11 +162,11 @@ Nová kategória v ponuke budov, dostupná od kupoly 7×7. [T] Čísla sú pre �
 Misia 3 zo 16                     Obytný modul, úroveň 1
 Maj dom so splnenými              Morálka domu: 40
 požiadavkami                      ✗ Obchod (vľavo, vpravo,
-Odmena: 300                         hore alebo dole)
+Odmena: 200                         hore alebo dole)
                                   Vylepšenie: morálka 40 zo 60
 
 Obchod ★★★☆☆
-Zarába 10 za deň (100 %)
+Zarába 6 za deň (100 %)
 +1 dom   +1 park   −1 baňa
 ```
 

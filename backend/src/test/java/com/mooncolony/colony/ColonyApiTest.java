@@ -90,7 +90,7 @@ class ColonyApiTest {
     @Test
     void savesMissionsAndPaysOnlyOnce() throws Exception {
         mvc.perform(get("/api/game")).andExpect(jsonPath("$.missions", hasSize(16)))
-                .andExpect(jsonPath("$.missions[0].reward").value(200));
+                .andExpect(jsonPath("$.missions[0].reward").value(150));
         mvc.perform(get(colony)).andExpect(jsonPath("$.mission.id").value("two_homes"));
         for (int col = 1; col <= 2; col++) {
             send(post(colony + "/buildings"), "{\"type\":\"housing_module\",\"row\":0,\"col\":%d}".formatted(col))
@@ -101,7 +101,7 @@ class ColonyApiTest {
         }
         mvc.perform(get(colony)).andExpect(jsonPath("$.day").value(1))
                 .andExpect(jsonPath("$.missionsDone").value(1))
-                .andExpect(jsonPath("$.money").value(800))
+                .andExpect(jsonPath("$.money").value(750))
                 .andExpect(jsonPath("$.mission.number").value(2));
     }
 
@@ -117,7 +117,7 @@ class ColonyApiTest {
         set("mission = 0, money = 0");
         send(post(colony + "/days"), "{\"fromDay\":0}").andExpect(status().isOk());
         mvc.perform(get(colony)).andExpect(jsonPath("$.missionsDone").value(4))
-                .andExpect(jsonPath("$.money").value(1050 + 30));
+                .andExpect(jsonPath("$.money").value(750 + 18));
     }
 
     @Test
@@ -147,7 +147,7 @@ class ColonyApiTest {
             send(post(colony + "/buildings"), "{\"type\":\"%s\",\"row\":1,\"col\":%d}".formatted(type, col++))
                     .andExpect(status().isOk());
         }
-        set("money = 2100, colonists = 20, days_without_shortage = 5");
+        set("money = 2600, colonists = 20, days_without_shortage = 5");
 
         mvc.perform(post(colony + "/expansion")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.grid").value(7))
@@ -168,7 +168,7 @@ class ColonyApiTest {
     void showsWhereABuildingMayStandAndWhatItWouldDo() throws Exception {
         mvc.perform(get(colony + "/plots/regolith_mine")).andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(25)))
-                .andExpect(jsonPath("$[0].effect.income").value(20))
+                .andExpect(jsonPath("$[0].effect.income").value(12))
                 .andExpect(jsonPath("$[6].refusal").value("TOO_CLOSE"))
                 .andExpect(jsonPath("$[6].tooCloseTo").value("city_hall"));
     }
