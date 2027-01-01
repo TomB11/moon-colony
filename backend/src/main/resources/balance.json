@@ -489,10 +489,28 @@
   "note": "Multiplier applies to income, electricity, water and housing, both gains and costs. Still one plot. Refund is a share of all money spent on the building."
  },
  "neighbours": {
-  "note": "Mines work on the 8 plots around them.",
+  "note": "Mines help each other on the 8 plots around them at every level. Solar plants lose within the reach of a mine.",
   "industry_income_bonus_per_industry_neighbour": 0.1,
   "industry_income_bonus_max": 0.3,
   "solar_electricity_loss_beside_industry_per_level": 5
+ },
+ "reach": {
+  "note": "Plots around a building that it changes at level 1, 2 and 3. 12 is the 8 around and 4 more two away in a straight line.",
+  "helpful": [
+   "category:services",
+   "category:leisure",
+   "category:offices"
+  ],
+  "help": [
+   4,
+   8,
+   12
+  ],
+  "harm": [
+   8,
+   12,
+   24
+  ]
  },
  "placement_bans": [
   {
@@ -561,7 +579,7 @@
   }
  },
  "homes": {
-  "note": "Morale of one home. A home of level N asks for the first N of wants on the four plots beside it. Park morale goes by its stars, school morale by its level. Industry counts once, on all eight plots.",
+  "note": "Morale of one home. A home of level N asks for the first N of wants that reach it. Park morale goes by its stars, school morale by its level. Industry counts once.",
   "base": 50,
   "wants": [
    "shop",
@@ -585,7 +603,7 @@
   ]
  },
  "stars": {
-  "note": "Homes and companions count on the four plots beside, industry on all eight. Each group of companions adds one star.",
+  "note": "Homes count within the reach of the building itself, companions and mines within their own reach. Each group of companions adds one star.",
   "start": 2,
   "max": 5,
   "max_from_homes": 2,

@@ -1,11 +1,15 @@
 package com.mooncolony.colony;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import com.mooncolony.colony.ColonyService.ColonyNotFound;
 import com.mooncolony.rules.Balance;
 import com.mooncolony.rules.Balance.BuildingType;
+import com.mooncolony.rules.Balance.Offset;
 import com.mooncolony.rules.Colony;
 import com.mooncolony.rules.Colony.PlacedBuilding;
 import com.mooncolony.rules.ColonyRules;
@@ -34,8 +38,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api")
 class ColonyController {
 
+    /** {@code reach} holds the plots that a building changes at each level, for buildings that change any. */
     record GameView(double secondsPerDay, List<Integer> speeds, double demolishRefund, List<BuildingType> buildings,
-                    List<MissionReward> missions) {}
+                    List<MissionReward> missions, Map<String, List<List<Offset>>> reach) {}
 
     record MissionReward(String id, double reward) {}
 
@@ -69,7 +74,14 @@ class ColonyController {
     GameView game() {
         return new GameView(balance.time().secondsPerDay(), balance.time().speeds(), balance.demolishRefund(),
                 rules.availableBuildings(),
-                balance.missions().stream().map(m -> new MissionReward(m.id(), m.reward())).toList());
+                balance.missions().stream().map(m -> new MissionReward(m.id(), m.reward())).toList(),
+                rules.availableBuildings().stream().filter(b -> !balance.reach().plots(b, 1).isEmpty())
+                        .collect(Collectors.toMap(BuildingType::id, this::reach)));
+    }
+
+    private List<List<Offset>> reach(BuildingType type) {
+        return IntStream.rangeClosed(1, balance.upgrades().maxLevel())
+                .mapToObj(level -> balance.reach().plots(type, level)).toList();
     }
 
     @PostMapping("/colonies")

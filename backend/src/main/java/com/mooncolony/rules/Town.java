@@ -5,11 +5,12 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import com.mooncolony.rules.Balance.BuildingType;
+import com.mooncolony.rules.Balance.Offset;
 import com.mooncolony.rules.Colony.PlacedBuilding;
 
 /**
- * What the buildings of a colony do to each other. Homes and stars look for what they like on the four plots beside
- * them; mines disturb and help on all eight plots around.
+ * What the buildings of a colony do to each other. Services help and mines harm everything within their reach, which
+ * grows with their level. Mines help each other on the eight plots around, whatever their level.
  */
 public class Town {
 
@@ -29,7 +30,7 @@ public class Town {
 
     /**
      * How the people of one home feel. {@code wants} are the buildings they ask for at this level and {@code missing}
-     * those that do not stand beside them. The other figures are the parts that morale is made of, next to its base.
+     * those that do not reach them. The other figures are the parts that morale is made of, next to its base.
      */
     public record HomeMood(double morale, List<String> wants, List<String> missing, double services, double unmet,
                            double school, double industry, double shortage) {}
@@ -43,7 +44,7 @@ public class Town {
             return null;
         }
         var rule = balance.homes();
-        var beside = beside(home);
+        var beside = helpersOf(home);
         var wants = rule.wants().subList(0, Math.min(home.level(), rule.wants().size()));
         var missing = new ArrayList<String>();
         double services = 0;
@@ -60,7 +61,7 @@ public class Town {
         double unmet = missing.isEmpty() ? 0 : rule.missingMorale() * missing.size();
         double school = beside.stream().filter(b -> b.type().equals(SCHOOL)).mapToInt(PlacedBuilding::level).max()
                 .stream().mapToDouble(level -> rule.schoolMorale().get(level - 1)).findFirst().orElse(0);
-        double industry = industryAround(home) > 0 ? rule.industryMorale() : 0;
+        double industry = minesSpoiling(home) > 0 ? rule.industryMorale() : 0;
         double morale = rule.base() + services + unmet + school + industry + colony.shortagePenalty();
         return new HomeMood(Math.clamp(morale, 0, 100), wants, List.copyOf(missing), services, unmet, school,
                 industry, colony.shortagePenalty());
@@ -72,12 +73,13 @@ public class Town {
         if (rule == null) {
             return null;
         }
-        var beside = beside(building).stream().map(this::type).toList();
+        var beside = helpersOf(building).stream().map(this::type).toList();
         int homes = rule.homes() ? (int) Math.min(balance.stars().maxFromHomes(),
-                beside.stream().filter(t -> t.category().equals(HOUSING)).count()) : 0;
+                colony.buildings().stream().filter(b -> type(b).category().equals(HOUSING) && reaches(building, b))
+                        .count()) : 0;
         int companions = (int) rule.companions().stream()
                 .filter(group -> beside.stream().anyMatch(t -> group.stream().anyMatch(t::matches))).count();
-        int industry = balance.stars().perIndustry() * (int) industryAround(building);
+        int industry = balance.stars().perIndustry() * (int) minesSpoiling(building);
         int count = Math.clamp(balance.stars().start() + homes + companions + industry, 1, balance.stars().max());
         return new Stars(count, homes, companions, industry, balance.stars().earningFactor().get(count - 1));
     }
@@ -103,7 +105,7 @@ public class Town {
 
     /** Electricity that solar plants lose to the dust of mines; zero or less. */
     public double dustOnSolar() {
-        return 0 - colony.buildings().stream().filter(b -> b.type().equals(SOLAR_PLANT) && industryAround(b) > 0)
+        return 0 - colony.buildings().stream().filter(b -> b.type().equals(SOLAR_PLANT) && minesSpoiling(b) > 0)
                 .mapToDouble(b -> balance.neighbours().solarElectricityLossBesideIndustryPerLevel() * b.level()).sum();
     }
 
@@ -120,19 +122,28 @@ public class Town {
     private double earningFactor(PlacedBuilding b) {
         if (type(b).category().equals(INDUSTRY)) {
             return 1 + Math.min(balance.neighbours().industryIncomeBonusMax(),
-                    balance.neighbours().industryIncomeBonusPerIndustryNeighbour() * industryAround(b));
+                    balance.neighbours().industryIncomeBonusPerIndustryNeighbour() * minesTouching(b));
         }
         var stars = stars(b);
         return stars == null ? 1 : stars.earningFactor();
     }
 
-    private long industryAround(PlacedBuilding b) {
+    private long minesTouching(PlacedBuilding b) {
         return around(b.row(), b.col()).filter(n -> type(n).category().equals(INDUSTRY)).count();
     }
 
-    /** Buildings to the left, to the right, above and below. */
-    private List<PlacedBuilding> beside(PlacedBuilding b) {
-        return around(b.row(), b.col()).filter(n -> n.row() == b.row() || n.col() == b.col()).toList();
+    private long minesSpoiling(PlacedBuilding b) {
+        return colony.buildings().stream().filter(n -> type(n).category().equals(INDUSTRY) && reaches(n, b)).count();
+    }
+
+    /** Services, parks, schools and offices that have this building within their reach. */
+    private List<PlacedBuilding> helpersOf(PlacedBuilding b) {
+        return colony.buildings().stream().filter(n -> !type(n).category().equals(INDUSTRY) && reaches(n, b)).toList();
+    }
+
+    private boolean reaches(PlacedBuilding from, PlacedBuilding to) {
+        return balance.reach().plots(type(from), from.level())
+                .contains(new Offset(to.row() - from.row(), to.col() - from.col()));
     }
 
     private BuildingType type(PlacedBuilding b) {

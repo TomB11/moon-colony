@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import com.mooncolony.rules.Balance.Offset;
 import com.mooncolony.rules.Colony.PlacedBuilding;
 
 import org.junit.jupiter.api.Test;
@@ -144,6 +145,71 @@ class TownTest {
         assertThat(town(shop, homeA, homeB, at("park", 2, 1, 1)).income()).isEqualTo(9);
         assertThat(town(at("shop", 1, 1, 2), homeA).income()).isEqualTo(12);
         assertThat(town(at("restaurant", 1, 1, 1), homeA).income()).isEqualTo(10);
+    }
+
+    @Test
+    void reachGrowsWithLevel() {
+        assertThat(List.of(reach("shop", 1).size(), reach("shop", 2).size(), reach("shop", 3).size()))
+                .containsExactly(4, 8, 12);
+        assertThat(List.of(reach("regolith_mine", 1).size(), reach("regolith_mine", 2).size(),
+                reach("regolith_mine", 3).size())).containsExactly(8, 12, 24);
+        assertThat(reach("shop", 1)).doesNotContain(new Offset(1, 1));
+        assertThat(reach("shop", 3)).contains(new Offset(2, 0), new Offset(1, 1)).doesNotContain(new Offset(2, 1));
+        assertThat(reach("housing_module", 3)).isEmpty();
+        assertThat(reach("solar_plant", 3)).isEmpty();
+    }
+
+    private List<Offset> reach(String type, int level) {
+        return balance.reach().plots(balance.building(type).orElseThrow(), level);
+    }
+
+    @Test
+    void upgradedShopServesAHomeDiagonally() {
+        assertThat(town(HOME, at("shop", 2, 2, 1)).mood(HOME).missing()).containsExactly("shop");
+        assertThat(town(HOME, at("shop", 2, 2, 2)).mood(HOME).missing()).isEmpty();
+    }
+
+    @Test
+    void levelThreeShopServesTwoAwayInAStraightLineOnly() {
+        assertThat(town(HOME, at("shop", 1, 3, 2)).mood(HOME).missing()).containsExactly("shop");
+        assertThat(town(HOME, at("shop", 1, 3, 3)).mood(HOME).missing()).isEmpty();
+        assertThat(town(HOME, at("shop", 2, 3, 3)).mood(HOME).missing()).containsExactly("shop");
+    }
+
+    @Test
+    void upgradedMineSpoilsHomesStarsAndSolarTwoAway() {
+        var shop = at("shop", 1, -1, 1);
+        var solar = at("solar_plant", 3, 1, 1);
+        var small = town(HOME, shop, solar, at("regolith_mine", 1, 3, 1), at("regolith_mine", 1, -3, 1));
+        assertThat(small.mood(HOME).industry()).isZero();
+        assertThat(small.stars(shop).industry()).isZero();
+        var large = town(HOME, shop, solar, at("regolith_mine", 1, 3, 2), at("regolith_mine", 1, -3, 2));
+        assertThat(large.mood(HOME).industry()).isEqualTo(-15);
+        assertThat(large.stars(shop).industry()).isEqualTo(-1);
+        assertThat(large.dustOnSolar()).isZero();
+        assertThat(town(solar, at("regolith_mine", 1, 3, 3)).dustOnSolar()).isEqualTo(-5);
+    }
+
+    @Test
+    void starsFollowTheReachOfTheOneThatGives() {
+        var shop = at("shop", 1, 1, 1);
+        var park = at("park", 2, 2, 2);
+        var town = town(shop, park);
+        assertThat(town.stars(shop).companions()).isEqualTo(1);
+        assertThat(town.stars(park).companions()).isZero();
+    }
+
+    @Test
+    void homesAreCustomersWithinTheReachOfTheShop() {
+        var home = at("housing_module", 2, 2, 3);
+        assertThat(town(at("shop", 1, 1, 1), home).stars(at("shop", 1, 1, 1)).homes()).isZero();
+        assertThat(town(at("shop", 1, 1, 2), home).stars(at("shop", 1, 1, 2)).homes()).isEqualTo(1);
+    }
+
+    @Test
+    void minesHelpEachOtherOnlyWhenTheyTouch() {
+        assertThat(town(at("regolith_mine", 2, 2, 3), at("regolith_mine", 2, 4, 3)).industryTogether()).isZero();
+        assertThat(town(at("regolith_mine", 2, 2, 3), at("regolith_mine", 3, 3, 3)).industryTogether()).isPositive();
     }
 
     private Town town(PlacedBuilding... buildings) {

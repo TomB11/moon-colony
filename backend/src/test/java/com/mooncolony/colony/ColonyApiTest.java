@@ -165,6 +165,14 @@ class ColonyApiTest {
     }
 
     @Test
+    void tellsHowFarBuildingsReach() throws Exception {
+        mvc.perform(get("/api/game")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.reach.shop[0]", hasSize(4)))
+                .andExpect(jsonPath("$.reach.regolith_mine[2]", hasSize(24)))
+                .andExpect(jsonPath("$.reach.housing_module").doesNotExist());
+    }
+
+    @Test
     void showsWhereABuildingMayStandAndWhatItWouldDo() throws Exception {
         mvc.perform(get(colony + "/plots/regolith_mine")).andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(25)))

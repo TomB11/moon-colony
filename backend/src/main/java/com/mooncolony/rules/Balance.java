@@ -6,6 +6,7 @@ import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
@@ -26,6 +27,7 @@ public record Balance(
         Homes homes,
         Stars stars,
         Neighbours neighbours,
+        Reach reach,
         List<PlacementBan> placementBans,
         UpgradeConditions upgradeConditions,
         List<Expansion> expansions,
@@ -72,7 +74,42 @@ public record Balance(
     /** Each group of {@code companions} adds one star when any building of it stands beside. */
     public record StarRule(boolean homes, List<List<String>> companions) {}
 
-    /** What mines do to the eight plots around them. */
+    /** A plot as seen from a building. */
+    public record Offset(int row, int col) {}
+
+    /**
+     * How many plots around it a building changes at each level. {@code helpful} says which buildings help their
+     * surroundings; mines harm theirs, and all others leave them alone.
+     */
+    public record Reach(List<String> helpful, List<Integer> help, List<Integer> harm) {
+
+        public List<Offset> plots(BuildingType type, int level) {
+            if (type.category().equals("industry")) {
+                return shape(harm.get(level - 1));
+            }
+            return helpful.stream().anyMatch(type::matches) ? shape(help.get(level - 1)) : List.of();
+        }
+
+        private static List<Offset> shape(int plots) {
+            return IntStream.rangeClosed(-2, 2).boxed()
+                    .flatMap(row -> IntStream.rangeClosed(-2, 2).mapToObj(col -> new Offset(row, col)))
+                    .filter(o -> covers(plots, Math.abs(o.row()), Math.abs(o.col())))
+                    .toList();
+        }
+
+        private static boolean covers(int plots, int down, int across) {
+            int far = Math.max(down, across);
+            return far > 0 && switch (plots) {
+                case 4 -> down + across == 1;
+                case 8 -> far == 1;
+                case 12 -> far == 1 || down + across == 2;
+                case 24 -> true;
+                default -> throw new IllegalArgumentException("No shape of " + plots + " plots");
+            };
+        }
+    }
+
+    /** What mines do to each other when they touch, and to solar plants within their reach. */
     public record Neighbours(double industryIncomeBonusPerIndustryNeighbour, double industryIncomeBonusMax,
                              double solarElectricityLossBesideIndustryPerLevel) {}
 
