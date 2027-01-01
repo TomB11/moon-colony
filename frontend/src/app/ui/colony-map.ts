@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { GameStore } from '../game/game-store';
 import { Plot, buildingAt, samePlot } from '../game/model';
+import { verdict } from '../game/verdict';
 import { Texts } from '../game/texts';
 import { MoonScene } from '../scene/moon-scene';
 
@@ -74,18 +75,19 @@ export class ColonyMap {
 
   protected readonly broken = signal(false);
   private readonly scene = signal<MoonScene | null>(null);
-  private readonly pointedPlot = signal<Plot | null>(null, { equal: samePlot });
   private readonly keyboardUsed = signal(false);
 
   protected readonly spoken = computed(() => {
-    const plot = this.pointedPlot();
+    const plot = this.store.pointedPlot();
     const colony = this.store.colony();
     if (!plot || !colony || !this.keyboardUsed()) {
       return '';
     }
     const building = buildingAt(colony, plot);
     const type = building && this.store.type(building.type);
-    return `${type ? this.texts.name(type) : this.texts.get('freePlot')}, ${plot.row}, ${plot.col}`;
+    const refused = this.store.pointedPreview()?.refusal;
+    const what = type ? this.texts.name(type) : refused ? this.texts.refusal(refused) : this.texts.get('freePlot');
+    return `${what}, ${plot.row}, ${plot.col}`;
   });
 
   constructor() {
@@ -95,9 +97,9 @@ export class ColonyMap {
           new MoonScene(this.canvas().nativeElement, {
             hover: (plot) => {
               this.keyboardUsed.set(false);
-              this.pointedPlot.set(plot);
+              this.store.pointedPlot.set(plot);
             },
-            use: (plot) => this.use(plot),
+            use: (plot, touch) => this.press(plot, touch),
           }),
         );
       } catch {
@@ -117,10 +119,12 @@ export class ColonyMap {
       const colony = this.store.colony();
       const blueprint = this.store.blueprint();
       const landing = this.store.landing();
-      const plot = landing ? null : (this.pointedPlot() ?? (blueprint ? null : this.store.selectedPlot()));
-      const allowed = !!colony && !!blueprint && !!plot && colony.money >= blueprint.cost && !buildingAt(colony, plot);
+      const plot = landing ? null : (this.store.pointedPlot() ?? (blueprint ? null : this.store.selectedPlot()));
+      const free = !!colony && !!plot && !buildingAt(colony, plot) && !this.store.pointedPreview()?.refusal;
+      const allowed = free && !!blueprint && colony.money >= blueprint.cost;
       this.scene()?.showCursor(plot, blueprint?.id ?? null, allowed);
     });
+    effect(() => this.scene()?.tintPlots(this.store.plotPreviews().map((p) => ({ ...p, verdict: verdict(p) }))));
     effect(() => {
       const scene = this.scene();
       if (!this.store.landing()) {
@@ -141,6 +145,16 @@ export class ColonyMap {
     });
   }
 
+  /** A finger cannot hover, so its first tap shows what the building would do there and the second one builds. */
+  private press(plot: Plot, touch: boolean): void {
+    const again = samePlot(this.store.pointedPlot(), plot);
+    this.keyboardUsed.set(false);
+    this.store.pointedPlot.set(plot);
+    if (!touch || !this.store.blueprint() || again) {
+      this.use(plot);
+    }
+  }
+
   private use(plot: Plot): void {
     if (!this.store.expanding() && !this.store.landing()) {
       void this.store.usePlot(plot);
@@ -154,13 +168,13 @@ export class ColonyMap {
       ArrowLeft: [0, -1],
       ArrowRight: [0, 1],
     };
-    const plot = this.pointedPlot() ?? { row: 0, col: 0 };
+    const plot = this.store.pointedPlot() ?? { row: 0, col: 0 };
     const step = steps[event.key];
     if (step) {
       const reach = ((this.store.colony()?.grid ?? 1) - 1) / 2;
       const keep = (n: number) => Math.max(-reach, Math.min(reach, n));
       this.keyboardUsed.set(true);
-      this.pointedPlot.set({ row: keep(plot.row + step[0]), col: keep(plot.col + step[1]) });
+      this.store.pointedPlot.set({ row: keep(plot.row + step[0]), col: keep(plot.col + step[1]) });
     } else if (event.key === 'Enter' || event.key === ' ') {
       this.use(plot);
     } else {

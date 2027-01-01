@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { GameStore } from '../game/game-store';
+import { CITY_HALL } from '../game/model';
 import { TextKey, Texts } from '../game/texts';
 import { Icon } from './icon';
 
@@ -113,10 +114,15 @@ export class ExpansionCard {
     const colony = this.store.colony()!;
     const { stats } = colony;
     const goal = stats.expansion!;
-    if (colony.buildings.length >= colony.grid ** 2 && !goal.ready) return 'adviceFull';
     if (stats.electricity.balance < 0) return 'adviceShortagePower';
     if (stats.water.balance < 0) return 'adviceShortageWater';
     if (goal.ready) return 'adviceReady';
+    if (colony.buildings.length >= colony.grid ** 2) {
+      const hall = colony.buildings.find((b) => b.type === CITY_HALL);
+      return hall?.level === 1 ? 'adviceFullHall' : 'adviceFull';
+    }
+    const unmet = [...stats.needs].sort((a, b) => b.moraleLoss - a.moraleLoss)[0];
+    if (unmet?.moraleLoss) return unmet.id === 'food_shopping' ? 'adviceFood' : 'adviceLeisure';
     if (stats.morale < 50) return 'adviceMorale';
     if (!goal.colonistsMet && stats.arrivalsStatus === 'NO_HOUSING') return 'adviceHousing';
     if (stats.miningIncome === 0) return 'adviceMoney';

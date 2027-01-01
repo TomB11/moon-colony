@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Box3, Object3D, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,7 +7,8 @@ import { createBuilding } from '../scene/building-models';
 import { createCityHall } from '../scene/city-hall';
 import { ColonyApi } from './colony-api';
 import { GameStore } from './game-store';
-import { BuildingType, Colony, Game } from './model';
+import { BuildingType, Colony, Effect, Game, PlotPreview } from './model';
+import { verdict } from './verdict';
 
 const SHOP = { id: 'shop', cost: 250 } as BuildingType;
 const GAME = { secondsPerDay: 5, speeds: [0, 1, 2, 4], buildings: [SHOP] } as unknown as Game;
@@ -20,6 +22,7 @@ describe('GameStore', () => {
     create: vi.fn(async () => colony(0)),
     load: vi.fn(async (_id: string) => colony(7)),
     advanceDay: vi.fn(async (_id: string, day: number) => colony(day + 1)),
+    plots: vi.fn(async (): Promise<PlotPreview[]> => []),
     build: vi.fn(async () => colony(0)),
     demolish: vi.fn(async () => colony(0)),
     expand: vi.fn(async () => colony(0, { grid: 7 })),
@@ -113,6 +116,40 @@ describe('GameStore', () => {
     store.expansionShown();
     await vi.advanceTimersByTimeAsync(5000);
     expect(api.advanceDay).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('plot previews', () => {
+  it('asks the server about every plot for the chosen building, again after each change', async () => {
+    localStorage.clear();
+    const taken: PlotPreview = { row: 0, col: 0, refusal: 'PLOT_TAKEN', tooCloseTo: null, effect: null };
+    const api = {
+      game: async () => GAME,
+      create: async () => colony(0),
+      build: async () => colony(0),
+      plots: vi.fn(async () => [taken]),
+    };
+    TestBed.configureTestingModule({ providers: [{ provide: ColonyApi, useValue: api }] });
+    const store = TestBed.inject(GameStore);
+    await store.start();
+    store.chooseBlueprint(SHOP);
+    store.pointedPlot.set({ row: 0, col: 0 });
+    await TestBed.inject(ApplicationRef).whenStable();
+    await vi.waitFor(() => expect(store.pointedPreview()).toBe(taken));
+
+    await store.usePlot({ row: 1, col: 1 });
+    TestBed.tick();
+    expect(api.plots).toHaveBeenCalledTimes(2);
+    store.chooseBlueprint(null);
+    expect(store.pointedPreview()).toBeNull();
+  });
+
+  it('lets one bad neighbour outweigh the good ones', () => {
+    const on = (effect: Partial<Effect>) => verdict({ refusal: null, effect: effect as Effect });
+    expect(on({ homesNearTown: 1, homesNearIndustry: -2 })).toBe('worse');
+    expect(on({ industryTogether: 2 })).toBe('better');
+    expect(on({ income: 20, morale: -3 })).toBe('plain');
+    expect(verdict({ refusal: 'TOO_CLOSE', effect: null })).toBe('banned');
   });
 });
 

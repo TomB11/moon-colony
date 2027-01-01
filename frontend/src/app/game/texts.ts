@@ -1,5 +1,5 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
-import { BuildingType } from './model';
+import { BuildingType, NeedId } from './model';
 
 export type Language = 'sk' | 'en';
 
@@ -22,10 +22,48 @@ const TEXTS = {
   close: ['Zavrieť', 'Close'],
   level: ['Úroveň {n} z {max}', 'Level {n} of {max}'],
   eachDay: ['Každý deň', 'Every day'],
+  onThisPlot: ['Každý deň na tomto políčku', 'Every day on this plot'],
   change: ['Teraz a na úrovni {n}', 'Now and at level {n}'],
   upgrade: ['Vylepšiť za {n}', 'Upgrade for {n}'],
   topLevel: ['Táto budova je na najvyššej úrovni.', 'This building is at its top level.'],
   pickPlot: ['Vyber voľné políčko pod kupolou.', 'Pick a free plot under the dome.'],
+  plotBetter: ['Výhodné miesto', 'Good spot'],
+  plotWorse: ['Nevýhodné miesto', 'Bad spot'],
+  plotBanned: ['Tu stáť nemôže', 'Not allowed'],
+  tapAgain: ['Ťukni na políčko ešte raz a budova sa postaví.', 'Tap the plot again to build here.'],
+  tooCloseTo: ['Nesmie stáť hneď vedľa: {name}.', 'It must not stand right next to: {name}.'],
+  homesNearTown: ['Domov pri obchode, reštaurácii alebo parku', 'Home next to a shop, restaurant or park'],
+  homesNearIndustry: ['Domov hneď pri bani', 'Home next to a mine'],
+  industryTogether: ['Bane vedľa seba si pomáhajú', 'Mines side by side help each other'],
+  dustOnSolar: ['Prach z bane na solárnych paneloch', 'Dust from a mine on the solar panels'],
+  needsMet: ['Potreby kolonistov', "Colonists' needs"],
+  upgradeNeeds: ['Na vylepšenie treba', 'Needed for the upgrade'],
+  CITY_HALL_LEVEL: ['City Hall na úrovni {n}', 'City Hall at level {n}'],
+  COLONISTS: ['{have} z {n} kolonistov', '{have} of {n} colonists'],
+  MORALE: ['Morálka {have} z {n}', 'Morale {have} of {n}'],
+  GRID: ['Kupola {n} × {n}', 'Dome of {n} × {n}'],
+  BESIDE: ['Vedľa nej stojí {names}', 'Stands next to {names}'],
+  HAS_BUILDING: ['V kolónii stojí {names}', 'The colony has {names}'],
+  or: ['alebo', 'or'],
+  services: ['obchod či reštaurácia', 'a shop or restaurant'],
+  leisure: ['park', 'a park'],
+  laterBuilding: ['nová budova', 'a new building'],
+  later: ['príde v ďalšej verzii', 'comes in a later version'],
+  needsTitle: ['Čo kolonisti potrebujú', 'What colonists need'],
+  food_shopping: ['Jedlo a nákupy', 'Food and shopping'],
+  leisureNeed: ['Oddych', 'Free time'],
+  health: ['Zdravie', 'Health'],
+  education: ['Vzdelanie', 'Education'],
+  servedOf: ['pre {n} z {all}', 'for {n} of {all}'],
+  startsAt: ['od {n} kolonistov', 'from {n} colonists'],
+  serves: ['{need} pre kolonistov', '{need} for colonists'],
+  moraleTitle: ['Z čoho je morálka {n}', 'What makes morale {n}'],
+  partBase: ['Základ', 'Basic morale'],
+  partBuildings: ['Budovy', 'Buildings'],
+  partSurroundings: ['Okolie domovov', 'Surroundings of homes'],
+  partNeeds: ['Nesplnené potreby', 'Unmet needs'],
+  partExpectations: ['Väčšia kolónia čaká viac', 'A bigger colony expects more'],
+  partShortage: ['Nedostatok elektriny alebo vody', 'Shortage of electricity or water'],
   tooExpensive: ['Ešte chýba {n} peňazí.', 'You still need {n} money.'],
   causesShortage: ['Potom bude chýbať: {n}.', 'This will cause a shortage of: {n}.'],
   demolish: ['Zbúrať, vráti sa {n}', 'Demolish and get {n} back'],
@@ -59,10 +97,19 @@ const TEXTS = {
     'Voľné políčka sa minuli. Klikni na budovu a vylepši ju.',
     'There are no free plots left. Click a building and upgrade it.',
   ],
+  adviceFullHall: [
+    'Voľné políčka sa minuli. Najprv vylepši City Hall, potom aj ostatné budovy.',
+    'There are no free plots left. Upgrade City Hall first, then the other buildings.',
+  ],
+  adviceFood: [
+    'Kolonistom chýba jedlo. Postav obchod alebo reštauráciu.',
+    'Colonists are short of food. Build a shop or a restaurant.',
+  ],
+  adviceLeisure: ['Kolonisti nemajú kde oddychovať. Postav park.', 'Colonists have nowhere to relax. Build a park.'],
   adviceMorale: ['Morálku zdvihne park, obchod alebo reštaurácia.', 'A park, shop or restaurant raises morale.'],
   adviceMoney: [
-    'Baňa na regolit zarába peniaze, ale znižuje morálku.',
-    'A regolith mine earns money but lowers morale.',
+    'Baňa na regolit zarába peniaze, ale znižuje morálku. Postav ju ďalej od domov.',
+    'A regolith mine earns money but lowers morale. Keep it away from homes.',
   ],
   adviceWait: ['Kolónia rastie. Noví kolonisti sú na ceste.', 'The colony is growing. New colonists are on the way.'],
   adviceReady: ['Všetko je pripravené. Rozšír kupolu!', 'Everything is ready. Expand the dome!'],
@@ -88,6 +135,9 @@ const TEXTS = {
   freePlot: ['Voľné políčko', 'Free plot'],
   PLOT_TAKEN: ['Na tomto políčku už niečo stojí.', 'Something already stands on this plot.'],
   NOT_ENOUGH_MONEY: ['Na túto budovu nemáš dosť peňazí.', 'You do not have enough money for this building.'],
+  TOO_CLOSE: ['Tu stáť nemôže, je príliš blízko inej budovy.', 'It cannot stand here, another building is too close.'],
+  REQUIRES_BUILDING: ['Najprv treba postaviť inú budovu.', 'Another building has to come first.'],
+  UPGRADE_CONDITIONS: ['Na vylepšenie ešte niečo chýba.', 'Something is still missing for the upgrade.'],
   EXPANSION_NOT_READY: ['Na rozšírenie ešte niečo chýba.', 'Something is still missing for the expansion.'],
   actionFailed: ['Toto sa teraz nedá urobiť.', 'That cannot be done right now.'],
 } satisfies Record<string, [sk: string, en: string]>;
@@ -120,6 +170,10 @@ export class Texts {
   /** The text for a code sent by the backend, with a general one for codes the player should never meet. */
   refusal(code: string): string {
     return this.get(code in TEXTS ? (code as TextKey) : 'actionFailed');
+  }
+
+  need(id: NeedId): string {
+    return this.get(id === 'leisure' ? 'leisureNeed' : id);
   }
 
   name(building: BuildingType): string {

@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { Colony, Game, Plot } from './model';
+import { Colony, Game, Plot, PlotPreview } from './model';
 
 @Injectable({ providedIn: 'root' })
 export class ColonyApi {
@@ -21,6 +21,11 @@ export class ColonyApi {
 
   advanceDay(id: string, fromDay: number): Promise<Colony> {
     return this.post(`/api/colonies/${id}/days`, { fromDay });
+  }
+
+  /** What a building of this type would do on each plot. */
+  plots(id: string, type: string): Promise<PlotPreview[]> {
+    return firstValueFrom(this.http.get<PlotPreview[]>(`/api/colonies/${id}/plots/${type}`));
   }
 
   build(id: string, type: string, plot: Plot): Promise<Colony> {

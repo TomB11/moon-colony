@@ -71,6 +71,11 @@ class ColonyApiTest {
 
     @Test
     void savesAnUpgradeAndADoubleClickBuysOnlyOne() throws Exception {
+        send(post(colony + "/buildings/0/0/upgrade"), "{\"fromLevel\":1}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("UPGRADE_CONDITIONS"));
+        send(post(colony + "/buildings"), "{\"type\":\"shop\",\"row\":1,\"col\":1}").andExpect(status().isOk());
+        set("colonists = 15, money = 1000");
+        mvc.perform(get(colony)).andExpect(jsonPath("$.buildings[0].upgrade.conditions[0].met").value(true));
         for (int i = 0; i < 2; i++) {
             send(post(colony + "/buildings/0/0/upgrade"), "{\"fromLevel\":1}").andExpect(status().isOk());
         }
@@ -96,8 +101,7 @@ class ColonyApiTest {
             send(post(colony + "/buildings"), "{\"type\":\"%s\",\"row\":1,\"col\":%d}".formatted(type, col++))
                     .andExpect(status().isOk());
         }
-        jdbc.sql("UPDATE colony SET money = 2100, colonists = 20, days_without_shortage = 5 WHERE id = ?::uuid")
-                .param(colony.substring(colony.lastIndexOf('/') + 1)).update();
+        set("money = 2100, colonists = 20, days_without_shortage = 5");
 
         mvc.perform(post(colony + "/expansion")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.grid").value(7))
@@ -111,6 +115,20 @@ class ColonyApiTest {
                 .andExpect(jsonPath("$.code").value("PLOT_TAKEN"));
         mvc.perform(get("/api/colonies/" + UUID.randomUUID())).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("COLONY_NOT_FOUND"));
+    }
+
+    @Test
+    void showsWhereABuildingMayStandAndWhatItWouldDo() throws Exception {
+        mvc.perform(get(colony + "/plots/regolith_mine")).andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(25)))
+                .andExpect(jsonPath("$[0].effect.income").value(20))
+                .andExpect(jsonPath("$[6].refusal").value("TOO_CLOSE"))
+                .andExpect(jsonPath("$[6].tooCloseTo").value("city_hall"));
+    }
+
+    private void set(String values) {
+        jdbc.sql("UPDATE colony SET " + values + " WHERE id = ?::uuid")
+                .param(colony.substring(colony.lastIndexOf('/') + 1)).update();
     }
 
     private ResultActions send(MockHttpServletRequestBuilder request, String json)

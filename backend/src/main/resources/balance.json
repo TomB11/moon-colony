@@ -87,7 +87,9 @@
    "upgrade_costs": [
     500,
     800
-   ]
+   ],
+   "requires_building": null,
+   "serves": null
   },
   {
    "id": "solar_plant",
@@ -104,7 +106,9 @@
    "upgrade_costs": [
     230,
     300
-   ]
+   ],
+   "requires_building": null,
+   "serves": null
   },
   {
    "id": "nuclear_plant",
@@ -121,7 +125,9 @@
    "upgrade_costs": [
     1350,
     1800
-   ]
+   ],
+   "requires_building": "water_recycler",
+   "serves": null
   },
   {
    "id": "water_pump",
@@ -138,7 +144,9 @@
    "upgrade_costs": [
     230,
     300
-   ]
+   ],
+   "requires_building": null,
+   "serves": null
   },
   {
    "id": "water_recycler",
@@ -155,7 +163,9 @@
    "upgrade_costs": [
     680,
     900
-   ]
+   ],
+   "requires_building": "water_pump",
+   "serves": null
   },
   {
    "id": "housing_module",
@@ -172,7 +182,9 @@
    "upgrade_costs": [
     150,
     200
-   ]
+   ],
+   "requires_building": null,
+   "serves": null
   },
   {
    "id": "apartment_block",
@@ -189,7 +201,9 @@
    "upgrade_costs": [
     420,
     560
-   ]
+   ],
+   "requires_building": "housing_module",
+   "serves": null
   },
   {
    "id": "premium_residence",
@@ -206,7 +220,9 @@
    "upgrade_costs": [
     750,
     1000
-   ]
+   ],
+   "requires_building": "apartment_block",
+   "serves": null
   },
   {
    "id": "shop",
@@ -223,7 +239,12 @@
    "upgrade_costs": [
     380,
     500
-   ]
+   ],
+   "requires_building": null,
+   "serves": {
+    "need": "food_shopping",
+    "colonists": 20
+   }
   },
   {
    "id": "mall",
@@ -240,7 +261,12 @@
    "upgrade_costs": [
     1650,
     2200
-   ]
+   ],
+   "requires_building": "shop",
+   "serves": {
+    "need": "food_shopping",
+    "colonists": 130
+   }
   },
   {
    "id": "restaurant",
@@ -257,7 +283,12 @@
    "upgrade_costs": [
     530,
     700
-   ]
+   ],
+   "requires_building": null,
+   "serves": {
+    "need": "food_shopping",
+    "colonists": 25
+   }
   },
   {
    "id": "hospital",
@@ -274,7 +305,12 @@
    "upgrade_costs": [
     1130,
     1500
-   ]
+   ],
+   "requires_building": null,
+   "serves": {
+    "need": "health",
+    "colonists": 100
+   }
   },
   {
    "id": "school",
@@ -291,7 +327,12 @@
    "upgrade_costs": [
     750,
     1000
-   ]
+   ],
+   "requires_building": null,
+   "serves": {
+    "need": "education",
+    "colonists": 80
+   }
   },
   {
    "id": "park",
@@ -308,7 +349,12 @@
    "upgrade_costs": [
     230,
     300
-   ]
+   ],
+   "requires_building": null,
+   "serves": {
+    "need": "leisure",
+    "colonists": 20
+   }
   },
   {
    "id": "botanical_garden",
@@ -325,7 +371,12 @@
    "upgrade_costs": [
     830,
     1100
-   ]
+   ],
+   "requires_building": "park",
+   "serves": {
+    "need": "leisure",
+    "colonists": 60
+   }
   },
   {
    "id": "sports_centre",
@@ -342,7 +393,12 @@
    "upgrade_costs": [
     1130,
     1500
-   ]
+   ],
+   "requires_building": "park",
+   "serves": {
+    "need": "leisure",
+    "colonists": 90
+   }
   },
   {
    "id": "entertainment_centre",
@@ -359,7 +415,12 @@
    "upgrade_costs": [
     2250,
     3000
-   ]
+   ],
+   "requires_building": "restaurant",
+   "serves": {
+    "need": "leisure",
+    "colonists": 200
+   }
   },
   {
    "id": "regolith_mine",
@@ -376,7 +437,9 @@
    "upgrade_costs": [
     380,
     500
-   ]
+   ],
+   "requires_building": null,
+   "serves": null
   },
   {
    "id": "helium3_mine",
@@ -393,7 +456,9 @@
    "upgrade_costs": [
     3300,
     4400
-   ]
+   ],
+   "requires_building": "metal_mine",
+   "serves": null
   },
   {
    "id": "metal_mine",
@@ -410,7 +475,9 @@
    "upgrade_costs": [
     1200,
     1600
-   ]
+   ],
+   "requires_building": "regolith_mine",
+   "serves": null
   },
   {
    "id": "factory",
@@ -427,10 +494,12 @@
    "upgrade_costs": [
     6750,
     9000
-   ]
+   ],
+   "requires_building": "metal_mine",
+   "serves": null
   }
  ],
- "version": 2,
+ "version": 3,
  "default_language": "en",
  "upgrades": {
   "max_level": 3,
@@ -440,5 +509,100 @@
    3
   ],
   "note": "Multiplier applies to income, electricity, water, morale and housing, both gains and costs. Still one plot. Refund is a share of all money spent on the building."
+ },
+ "needs": {
+  "note": "Each need starts at a colonist count. Morale loss = max_morale_loss x share of colonists not served, rounded up. serves.colonists is multiplied by level.",
+  "max_morale_loss": 10,
+  "starts_at": {
+   "food_shopping": 10,
+   "leisure": 20,
+   "health": 40,
+   "education": 60
+  }
+ },
+ "neighbours": {
+  "note": "Neighbours are the 8 plots around a building. Effects on morale count once per home and do not grow with level.",
+  "home_beside_service_or_leisure_morale": 1,
+  "home_beside_industry_morale": -2,
+  "industry_income_bonus_per_industry_neighbour": 0.1,
+  "industry_income_bonus_max": 0.3,
+  "solar_electricity_loss_beside_industry_per_level": 5
+ },
+ "expectations": {
+  "note": "Morale loss as the colony grows, rounded down.",
+  "starts_above": 20,
+  "colonists_per_morale_point": 4
+ },
+ "placement_bans": [
+  {
+   "building": "category:industry",
+   "not_beside": "city_hall"
+  },
+  {
+   "building": "nuclear_plant",
+   "not_beside": "city_hall"
+  },
+  {
+   "building": "nuclear_plant",
+   "not_beside": "category:housing"
+  }
+ ],
+ "upgrade_conditions": {
+  "note": "A building's level can never pass City Hall's level. Conditions are checked only at the moment of upgrading.",
+  "city_hall": {
+   "2": {
+    "colonists": 15,
+    "morale": 60
+   },
+   "3": {
+    "grid": 9,
+    "colonists": 70,
+    "morale": 70
+   }
+  },
+  "housing": {
+   "2": {
+    "beside_any": [
+     "services",
+     "leisure"
+    ]
+   },
+   "3": {
+    "beside_all": [
+     "services",
+     "leisure"
+    ]
+   }
+  },
+  "services": {
+   "2": {
+    "colonists": 20
+   },
+   "3": {
+    "colonists": 80
+   }
+  },
+  "leisure": {
+   "2": {
+    "colonists": 20
+   },
+   "3": {
+    "colonists": 80
+   }
+  },
+  "industry": {
+   "2": {
+    "morale": 65
+   },
+   "3": {
+    "morale": 75
+   }
+  },
+  "utilities": {
+   "2": {},
+   "3": {
+    "has_building": "school"
+   }
+  }
  }
 }

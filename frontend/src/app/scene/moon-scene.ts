@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PlacedBuilding, Plot } from '../game/model';
+import { Verdict } from '../game/verdict';
 import { BuildingModel, createBuilding } from './building-models';
 import { Colonists } from './colonists';
 import { Dome, PLOT_SIZE } from './dome';
@@ -16,6 +17,14 @@ const TILT = THREE.MathUtils.degToRad(25);
 const POP_TIME = 0.7;
 /** Where the camera starts, as a turn around the vertical axis. */
 const START_AZIMUTH = Math.PI / 4;
+/** Multiplies the colour of a plot, so the ground keeps its texture and shadows. */
+const PLOT_TINTS: Record<Verdict, THREE.Color | null> = {
+  better: new THREE.Color(0.35, 1.25, 0.5),
+  worse: new THREE.Color(1.7, 0.95, 0.25),
+  banned: new THREE.Color(1.3, 0.22, 0.18),
+  plain: null,
+  taken: null,
+};
 const CURSOR_COLORS = { look: 0xf2c879, free: 0xd8f0e2, refused: 0xe0503f };
 /** A press that moves further than this many pixels turns the camera instead of using a plot. */
 const DRAG_LIMIT = 6;
@@ -31,7 +40,7 @@ interface Standing {
 
 export interface SceneEvents {
   hover(plot: Plot | null): void;
-  use(plot: Plot): void;
+  use(plot: Plot, touch: boolean): void;
 }
 
 /** Draws the colony. It knows nothing about the rules; it is only told what to show. */
@@ -174,6 +183,11 @@ export class MoonScene {
     });
   }
 
+  /** Colours the plots by how well they suit the chosen building; an empty list clears them. */
+  tintPlots(plots: (Plot & { verdict: Verdict })[]): void {
+    this.dome.tint(new Map(plots.map((p) => [`${p.row},${p.col}`, PLOT_TINTS[p.verdict]])));
+  }
+
   /** Marks a plot. With a blueprint, the building is shown standing there in outline colour. */
   showCursor(plot: Plot | null, blueprint: string | null, allowed: boolean): void {
     if (this.ghost?.type !== blueprint) {
@@ -230,8 +244,7 @@ export class MoonScene {
         pressed = null;
         const plot = still && e.button === 0 ? this.plotAt(e) : null;
         if (plot) {
-          this.events.hover(plot);
-          this.events.use(plot);
+          this.events.use(plot, e.pointerType === 'touch');
         }
       },
       options,
@@ -245,7 +258,8 @@ export class MoonScene {
       },
       options,
     );
-    this.canvas.addEventListener('pointerleave', () => this.events.hover(null), options);
+    // A finger also leaves when it lifts, but the plot it tapped stays marked.
+    this.canvas.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && this.events.hover(null), options);
     this.canvas.addEventListener(
       'wheel',
       (e) => {

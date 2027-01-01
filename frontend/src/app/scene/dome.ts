@@ -21,6 +21,8 @@ export function domeRadius(grid: number): number {
   return (grid / 2) * PLOT_SIZE * Math.SQRT2 + 0.9;
 }
 
+const NO_TINT = new THREE.Color(1, 1, 1);
+
 /** The glass dome, its frame and the deck with the plots. All of it grows together. */
 export class Dome {
   readonly object = new THREE.Group();
@@ -34,6 +36,7 @@ export class Dome {
   private readonly frame = frameMaterial();
   private readonly plots: THREE.InstancedMesh;
 
+  private tints = new Map<string, THREE.Color | null>();
   private radius = 0;
   private grid = 0;
   private growth: { from: number; to: number; time: number; done: () => void } | null = null;
@@ -75,6 +78,9 @@ export class Dome {
 
     this.plots = new THREE.InstancedMesh(plotGeometry(), material('plaster'), MAX_GRID * MAX_GRID);
     this.plots.receiveShadow = true;
+    for (let i = 0; i < MAX_GRID * MAX_GRID; i++) {
+      this.plots.setColorAt(i, NO_TINT);
+    }
     this.plots.count = 0;
     this.plots.frustumCulled = false;
     this.object.add(this.deck, this.rim, this.plots, this.shell);
@@ -90,11 +96,27 @@ export class Dome {
     return THREE.MathUtils.lerp(domeRadius(g.from), domeRadius(g.to), late);
   }
 
+  /** Colours for plots, by "row,col"; a plot without one keeps its own look. */
+  tint(colors: Map<string, THREE.Color | null>): void {
+    this.tints = colors;
+    this.paintPlots();
+  }
+
+  private paintPlots(): void {
+    const reach = (this.grid - 1) / 2;
+    for (let i = 0; i < this.grid * this.grid; i++) {
+      const plot = `${Math.floor(i / this.grid) - reach},${(i % this.grid) - reach}`;
+      this.plots.setColorAt(i, this.tints.get(plot) ?? NO_TINT);
+    }
+    this.plots.instanceColor!.needsUpdate = true;
+  }
+
   show(grid: number): void {
     this.growth = null;
     this.grid = grid;
     this.setRadius(domeRadius(grid));
     this.layPlots(grid, grid, 1);
+    this.paintPlots();
     this.signals.color.set(SIGNAL_ON);
     this.glass.uniforms['flash'].value = 0;
     this.object.visible = this.rim.visible = this.shell.visible = this.lawn.visible = true;
