@@ -1,0 +1,349 @@
+{
+ "note": "First-pass values. All numbers are proposals except the expansion colonist and morale targets, which are the design file's own provisional figures.",
+ "start": {
+  "money": 1000,
+  "morale_base": 60,
+  "colonists": 5,
+  "grid": 5
+ },
+ "time": {
+  "seconds_per_day": 5,
+  "speeds": [
+   0,
+   1,
+   2,
+   4
+  ]
+ },
+ "earth_support": {
+  "per_day": 20,
+  "per_colonist_per_day": 0.5
+ },
+ "water_per_colonist": 0.5,
+ "arrivals": {
+  "min_morale": 50,
+  "base_per_day": 1,
+  "extra_per_colonists": 50,
+  "high_morale": 80,
+  "high_morale_bonus": 1
+ },
+ "low_morale": {
+  "leave_below": 30,
+  "leave_share_per_day": 0.05,
+  "min_colonists": 5
+ },
+ "shortage": {
+  "morale_per_day": -2,
+  "morale_floor": -30,
+  "recovery_per_day": 2,
+  "mining_income_factor": 0.5,
+  "arrivals_stop": true
+ },
+ "demolish_refund": 0.5,
+ "basic_needs_days": 5,
+ "expansions": [
+  {
+   "from": 5,
+   "to": 7,
+   "colonists": 20,
+   "morale": 65,
+   "cost": 2000
+  },
+  {
+   "from": 7,
+   "to": 9,
+   "colonists": 60,
+   "morale": 70,
+   "cost": 10000
+  },
+  {
+   "from": 9,
+   "to": 11,
+   "colonists": 120,
+   "morale": 75,
+   "cost": 35000
+  },
+  {
+   "from": 11,
+   "to": 13,
+   "colonists": 250,
+   "morale": 80,
+   "cost": 100000
+  }
+ ],
+ "buildings": [
+  {
+   "id": "city_hall",
+   "name_en": "City Hall",
+   "name_sk": "City Hall",
+   "category": "control",
+   "unlock": 5,
+   "cost": 0,
+   "income": 0,
+   "electricity": 10,
+   "water": 10,
+   "morale": 0,
+   "housing": 5
+  },
+  {
+   "id": "solar_plant",
+   "name_en": "Solar plant",
+   "name_sk": "Solárna elektráreň",
+   "category": "utilities",
+   "unlock": 5,
+   "cost": 150,
+   "income": 0,
+   "electricity": 15,
+   "water": 0,
+   "morale": 0,
+   "housing": 0
+  },
+  {
+   "id": "nuclear_plant",
+   "name_en": "Nuclear plant",
+   "name_sk": "Jadrová elektráreň",
+   "category": "utilities",
+   "unlock": 9,
+   "cost": 900,
+   "income": 0,
+   "electricity": 100,
+   "water": -5,
+   "morale": 0,
+   "housing": 0
+  },
+  {
+   "id": "water_pump",
+   "name_en": "Water pump",
+   "name_sk": "Vodné čerpadlo",
+   "category": "utilities",
+   "unlock": 5,
+   "cost": 150,
+   "income": 0,
+   "electricity": -3,
+   "water": 15,
+   "morale": 0,
+   "housing": 0
+  },
+  {
+   "id": "water_recycler",
+   "name_en": "Water treatment plant",
+   "name_sk": "Čistička vody",
+   "category": "utilities",
+   "unlock": 7,
+   "cost": 450,
+   "income": 0,
+   "electricity": -10,
+   "water": 50,
+   "morale": 0,
+   "housing": 0
+  },
+  {
+   "id": "housing_module",
+   "name_en": "Housing module",
+   "name_sk": "Obytný modul",
+   "category": "housing",
+   "unlock": 5,
+   "cost": 100,
+   "income": 0,
+   "electricity": -2,
+   "water": 0,
+   "morale": 0,
+   "housing": 4
+  },
+  {
+   "id": "apartment_block",
+   "name_en": "Apartment complex",
+   "name_sk": "Bytový komplex",
+   "category": "housing",
+   "unlock": 7,
+   "cost": 280,
+   "income": 0,
+   "electricity": -5,
+   "water": 0,
+   "morale": 0,
+   "housing": 12
+  },
+  {
+   "id": "premium_residence",
+   "name_en": "Premium residence",
+   "name_sk": "Prémiová rezidencia",
+   "category": "housing",
+   "unlock": 9,
+   "cost": 500,
+   "income": 0,
+   "electricity": -5,
+   "water": -2,
+   "morale": 3,
+   "housing": 8
+  },
+  {
+   "id": "shop",
+   "name_en": "Shop",
+   "name_sk": "Obchod",
+   "category": "services",
+   "unlock": 5,
+   "cost": 250,
+   "income": 0,
+   "electricity": -2,
+   "water": 0,
+   "morale": 3,
+   "housing": 0
+  },
+  {
+   "id": "mall",
+   "name_en": "Shopping mall",
+   "name_sk": "Nákupné centrum",
+   "category": "services",
+   "unlock": 9,
+   "cost": 1100,
+   "income": 0,
+   "electricity": -10,
+   "water": -3,
+   "morale": 11,
+   "housing": 0
+  },
+  {
+   "id": "restaurant",
+   "name_en": "Restaurant",
+   "name_sk": "Reštaurácia",
+   "category": "services",
+   "unlock": 5,
+   "cost": 350,
+   "income": 0,
+   "electricity": -3,
+   "water": -2,
+   "morale": 4,
+   "housing": 0
+  },
+  {
+   "id": "hospital",
+   "name_en": "Hospital",
+   "name_sk": "Nemocnica",
+   "category": "services",
+   "unlock": 7,
+   "cost": 750,
+   "income": 0,
+   "electricity": -6,
+   "water": -4,
+   "morale": 8,
+   "housing": 0
+  },
+  {
+   "id": "school",
+   "name_en": "School",
+   "name_sk": "Škola",
+   "category": "services",
+   "unlock": 7,
+   "cost": 500,
+   "income": 0,
+   "electricity": -4,
+   "water": -2,
+   "morale": 6,
+   "housing": 0
+  },
+  {
+   "id": "park",
+   "name_en": "Park",
+   "name_sk": "Park",
+   "category": "leisure",
+   "unlock": 5,
+   "cost": 150,
+   "income": 0,
+   "electricity": 0,
+   "water": -3,
+   "morale": 2,
+   "housing": 0
+  },
+  {
+   "id": "botanical_garden",
+   "name_en": "Botanical garden",
+   "name_sk": "Botanická záhrada",
+   "category": "leisure",
+   "unlock": 7,
+   "cost": 550,
+   "income": 0,
+   "electricity": -3,
+   "water": -8,
+   "morale": 6,
+   "housing": 0
+  },
+  {
+   "id": "sports_centre",
+   "name_en": "Sports centre",
+   "name_sk": "Športové centrum",
+   "category": "leisure",
+   "unlock": 9,
+   "cost": 750,
+   "income": 0,
+   "electricity": -6,
+   "water": -3,
+   "morale": 8,
+   "housing": 0
+  },
+  {
+   "id": "entertainment_centre",
+   "name_en": "Entertainment centre",
+   "name_sk": "Zábavné centrum",
+   "category": "leisure",
+   "unlock": 11,
+   "cost": 1500,
+   "income": 0,
+   "electricity": -14,
+   "water": -3,
+   "morale": 14,
+   "housing": 0
+  },
+  {
+   "id": "regolith_mine",
+   "name_en": "Regolith mine",
+   "name_sk": "Baňa na regolit",
+   "category": "industry",
+   "unlock": 5,
+   "cost": 250,
+   "income": 20,
+   "electricity": -4,
+   "water": 0,
+   "morale": -3,
+   "housing": 0
+  },
+  {
+   "id": "helium3_mine",
+   "name_en": "Helium-3 mine",
+   "name_sk": "Baňa na hélium-3",
+   "category": "industry",
+   "unlock": 9,
+   "cost": 2200,
+   "income": 150,
+   "electricity": -18,
+   "water": 0,
+   "morale": -10,
+   "housing": 0
+  },
+  {
+   "id": "metal_mine",
+   "name_en": "Metal mine",
+   "name_sk": "Baňa na kovy",
+   "category": "industry",
+   "unlock": 7,
+   "cost": 800,
+   "income": 60,
+   "electricity": -10,
+   "water": 0,
+   "morale": -6,
+   "housing": 0
+  },
+  {
+   "id": "factory",
+   "name_en": "Industrial factory",
+   "name_sk": "Priemyselná továreň",
+   "category": "industry",
+   "unlock": 11,
+   "cost": 4500,
+   "income": 280,
+   "electricity": -30,
+   "water": -10,
+   "morale": -15,
+   "housing": 0
+  }
+ ]
+}

@@ -1,0 +1,158 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { GameStore } from '../game/game-store';
+import { Plot, buildingAt, samePlot } from '../game/model';
+import { Texts } from '../game/texts';
+import { MoonScene } from '../scene/moon-scene';
+
+/** The 3D colony. Passes the state to the scene, and clicks and keys back to the game. */
+@Component({
+  selector: 'mc-colony-map',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (broken()) {
+      <p class="caption broken">{{ texts.get('noWebgl') }}</p>
+    }
+    <canvas
+      #canvas
+      tabindex="0"
+      role="application"
+      [attr.aria-label]="texts.get('mapLabel')"
+      [class.building]="store.blueprint()"
+      (keydown)="key($event)"
+    ></canvas>
+    <span class="visually-hidden" aria-live="polite">{{ spoken() }}</span>
+  `,
+  styles: `
+    :host,
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    canvas {
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    canvas.building {
+      cursor: crosshair;
+    }
+    canvas:focus-visible {
+      outline-offset: -4px;
+    }
+    .broken {
+      position: absolute;
+      z-index: 1;
+      top: 40%;
+      left: 50%;
+      width: min(420px, 90%);
+      padding: 18px 20px;
+      transform: translate(-50%, -50%);
+    }
+  `,
+})
+export class ColonyMap {
+  protected readonly store = inject(GameStore);
+  protected readonly texts = inject(Texts);
+  private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+
+  protected readonly broken = signal(false);
+  private readonly scene = signal<MoonScene | null>(null);
+  private readonly pointedPlot = signal<Plot | null>(null, { equal: samePlot });
+  private readonly keyboardUsed = signal(false);
+
+  protected readonly spoken = computed(() => {
+    const plot = this.pointedPlot();
+    const colony = this.store.colony();
+    if (!plot || !colony || !this.keyboardUsed()) {
+      return '';
+    }
+    const building = buildingAt(colony, plot);
+    const type = building && this.store.type(building.type);
+    return `${type ? this.texts.name(type) : this.texts.get('freePlot')}, ${plot.row}, ${plot.col}`;
+  });
+
+  constructor() {
+    afterNextRender(() => {
+      try {
+        this.scene.set(
+          new MoonScene(this.canvas().nativeElement, {
+            hover: (plot) => {
+              this.keyboardUsed.set(false);
+              this.pointedPlot.set(plot);
+            },
+            use: (plot) => this.use(plot),
+          }),
+        );
+      } catch {
+        this.broken.set(true);
+      }
+    });
+    inject(DestroyRef).onDestroy(() => this.scene()?.dispose());
+
+    effect(() => {
+      const colony = this.store.colony();
+      if (colony) {
+        const powered = colony.stats.electricity.balance >= 0;
+        this.scene()?.showColony(colony.buildings, colony.colonists, colony.grid, powered);
+      }
+    });
+    effect(() => {
+      const colony = this.store.colony();
+      const blueprint = this.store.blueprint();
+      const plot = this.pointedPlot() ?? (blueprint ? null : this.store.selectedPlot());
+      const allowed = !!colony && !!blueprint && !!plot && colony.money >= blueprint.cost && !buildingAt(colony, plot);
+      this.scene()?.showCursor(plot, blueprint?.id ?? null, allowed);
+    });
+    effect(() => {
+      if (this.store.expanding() && this.broken()) {
+        this.store.expansionShown();
+      } else if (this.store.expanding()) {
+        this.scene()?.growDome(this.store.colony()!.grid, () => this.store.expansionShown());
+      }
+    });
+  }
+
+  private use(plot: Plot): void {
+    if (!this.store.expanding()) {
+      void this.store.usePlot(plot);
+    }
+  }
+
+  protected key(event: KeyboardEvent): void {
+    const steps: Record<string, [number, number]> = {
+      ArrowUp: [-1, 0],
+      ArrowDown: [1, 0],
+      ArrowLeft: [0, -1],
+      ArrowRight: [0, 1],
+    };
+    const plot = this.pointedPlot() ?? { row: 0, col: 0 };
+    const step = steps[event.key];
+    if (step) {
+      const reach = ((this.store.colony()?.grid ?? 1) - 1) / 2;
+      const keep = (n: number) => Math.max(-reach, Math.min(reach, n));
+      this.keyboardUsed.set(true);
+      this.pointedPlot.set({ row: keep(plot.row + step[0]), col: keep(plot.col + step[1]) });
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      this.use(plot);
+    } else {
+      return;
+    }
+    event.preventDefault();
+  }
+}

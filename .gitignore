@@ -1,0 +1,10 @@
+target/
+node_modules/
+dist/
+.angular/
+.local-db/
+.env
+.idea/
+.vscode/
+.DS_Store
+__pycache__/

@@ -1,0 +1,57 @@
+<div class="title">
+  <h1>Moon Colony</h1>
+  @if (store.colony(); as colony) {
+  <div class="clock caption">
+    <span class="day">{{ texts.get('day') }} {{ texts.number(colony.day) }}</span>
+    <div class="speeds" role="group" [attr.aria-label]="texts.get('speed')">
+      @for (speed of store.game()?.speeds; track speed) {
+      <button
+        type="button"
+        [class.on]="store.speed() === speed"
+        [attr.aria-pressed]="store.speed() === speed"
+        [attr.aria-label]="speed ? speed + '×' : texts.get('pause')"
+        (click)="store.setSpeed(speed)"
+      >
+        @if (speed) { {{ speed }}× } @else {
+        <mc-icon name="pause" />
+        }
+      </button>
+      }
+    </div>
+  </div>
+  }
+</div>
+
+<ul class="gauges caption">
+  @for (gauge of gauges(); track gauge.label) {
+  <li [class.bad]="gauge.bad" [title]="texts.get(gauge.label)">
+    <mc-icon [name]="gauge.icon" />
+    <div>
+      <span class="label">{{ texts.get(gauge.label) }}</span>
+      <span class="figure"
+        ><strong>{{ gauge.value }}</strong>
+        @if (gauge.detail) {
+        <small>{{ gauge.detail }}</small>
+        }
+      </span>
+      @if (gauge.level !== undefined) {
+      <span class="bar"><i [style.width.%]="gauge.level > 1 ? 100 : gauge.level * 100"></i></span>
+      }
+    </div>
+  </li>
+  }
+</ul>
+
+<div class="menu">
+  @if (askingNew()) {
+  <div class="caption ask" role="alertdialog" [attr.aria-label]="texts.get('newColony')">
+    <p>{{ texts.get('newColonySure') }}</p>
+    <button type="button" class="action main" (click)="startAgain()">{{ texts.get('yes') }}</button>
+    <button type="button" class="action" (click)="askingNew.set(false)">{{ texts.get('no') }}</button>
+  </div>
+  }
+  <button type="button" class="small" (click)="askingNew.set(!askingNew())">{{ texts.get('newColony') }}</button>
+  <button type="button" class="small" lang="{{ texts.language() === 'sk' ? 'en' : 'sk' }}" (click)="switchLanguage()">
+    {{ texts.language() === 'sk' ? 'English' : 'Slovensky' }}
+  </button>
+</div>

@@ -1,0 +1,117 @@
+@use '@fontsource/righteous';
+@use '@fontsource-variable/lexend';
+
+/* The inks of an old space adventure comic: pale caption boxes with a dark outline over a violet night. */
+:root {
+  --ink: #17183a;
+  --night: #1b1d4d;
+  --caption: #e3ecff;
+  --caption-deep: #c6d4f8;
+  --suit: #ffffff;
+  --orange: #ff6b35;
+  --yellow: #ffc93c;
+  --teal: #0f8478;
+  --teal-light: #35c2b4;
+  --red: #c4203a;
+  --blue: #2f52c4;
+
+  --line: 2.5px solid var(--ink);
+  --display: 'Righteous', 'Lexend Variable', sans-serif;
+  --text: 'Lexend Variable', system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--night);
+}
+
+body {
+  color: var(--ink);
+  font: 400 15px/1.4 var(--text);
+}
+
+button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+
+/* A caption box. */
+.caption {
+  background: var(--caption);
+  border: var(--line);
+  border-radius: 14px;
+}
+
+.caption h2 {
+  font: 400 19px/1.15 var(--display);
+}
+
+.action {
+  min-height: 44px;
+  padding: 9px 18px;
+  border: var(--line);
+  border-radius: 12px;
+  background: var(--caption-deep);
+  font-weight: 600;
+
+  &:hover:not(:disabled) {
+    background: var(--suit);
+  }
+
+  &.main {
+    background: var(--orange);
+
+    &:hover:not(:disabled) {
+      background: var(--yellow);
+    }
+
+    &:disabled {
+      background: var(--caption-deep);
+      color: #565a86;
+      border-color: #8289b4;
+    }
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
