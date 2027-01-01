@@ -29,12 +29,16 @@ import org.springframework.web.bind.annotation.RestController;
 class ColonyController {
 
     record GameView(double secondsPerDay, List<Integer> speeds, double demolishRefund, double waterPerColonist,
-                    List<BuildingType> buildings) {}
+                    List<Double> levelMultipliers, List<BuildingType> buildings) {}
 
     record ColonyView(UUID id, int day, double money, int colonists, int grid, int daysWithoutShortage,
                       List<PlacedBuilding> buildings, ColonyStats stats) {}
 
     record NextDay(int fromDay) {}
+
+    record NewBuilding(String type, int row, int col) {}
+
+    record Upgrade(int fromLevel) {}
 
     private final ColonyService colonies;
     private final ColonyRules rules;
@@ -49,7 +53,7 @@ class ColonyController {
     @GetMapping("/game")
     GameView game() {
         return new GameView(balance.time().secondsPerDay(), balance.time().speeds(), balance.demolishRefund(),
-                balance.waterPerColonist(), rules.availableBuildings());
+                balance.waterPerColonist(), balance.upgrades().multiplier(), rules.availableBuildings());
     }
 
     @PostMapping("/colonies")
@@ -69,8 +73,14 @@ class ColonyController {
     }
 
     @PostMapping("/colonies/{id}/buildings")
-    ColonyView build(@PathVariable UUID id, @RequestBody PlacedBuilding request) {
+    ColonyView build(@PathVariable UUID id, @RequestBody NewBuilding request) {
         return view(colonies.build(id, request.type(), request.row(), request.col()));
+    }
+
+    @PostMapping("/colonies/{id}/buildings/{row}/{col}/upgrade")
+    ColonyView upgrade(@PathVariable UUID id, @PathVariable int row, @PathVariable int col,
+                       @RequestBody Upgrade request) {
+        return view(colonies.upgrade(id, row, col, request.fromLevel()));
     }
 
     @DeleteMapping("/colonies/{id}/buildings/{row}/{col}")

@@ -5,7 +5,7 @@ public class RuleViolation extends RuntimeException {
 
     public enum Code {
         UNKNOWN_BUILDING, BUILDING_LOCKED, OUTSIDE_DOME, PLOT_TAKEN, PLOT_EMPTY, NOT_ENOUGH_MONEY, CITY_HALL_FIXED,
-        EXPANSION_NOT_READY
+        TOP_LEVEL, EXPANSION_NOT_READY
     }
 
     private final Code code;

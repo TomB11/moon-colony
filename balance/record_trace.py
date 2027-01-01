@@ -11,6 +11,7 @@ class G(S.Game):
     acts=None
     def __init__(s): super().__init__(); s.acts=[]
     def build(s,i): super().build(i); s.acts.append('+'+i)
+    def upgrade(s,n): super().upgrade(n); s.acts.append('*'+str(n))
     def demolish(s,i): super().demolish(i); s.acts.append('-'+i)
     def expand(s): super().expand(); s.acts.append('^')
     def tick(s):
@@ -19,6 +20,7 @@ class G(S.Game):
         s.acts=[]
 G.log=True; S.Game=G
 G.name='balanced'; S.play(S.STYLES['Balanced'],limit=260)
+G.name='compact'; S.play(S.STYLES['Compact, upgrades first'],limit=260)
 G.name='crisis'; g=G()
 plan={1:['+housing_module','+housing_module','+solar_plant'],14:['-solar_plant','+regolith_mine','+regolith_mine','+regolith_mine','+regolith_mine'],50:['+solar_plant','+solar_plant']}
 for d in range(1,90):

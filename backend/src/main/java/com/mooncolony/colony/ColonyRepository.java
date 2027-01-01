@@ -43,11 +43,11 @@ class ColonyRepository {
 
     private List<PlacedBuilding> buildings(UUID id) {
         return jdbc.sql("""
-                        SELECT type, plot_row, plot_col FROM placed_building
+                        SELECT type, plot_row, plot_col, level FROM placed_building
                         WHERE colony_id = :id ORDER BY plot_row, plot_col""")
                 .param("id", id)
                 .query((rs, n) -> new PlacedBuilding(rs.getString("type"), rs.getInt("plot_row"),
-                        rs.getInt("plot_col")))
+                        rs.getInt("plot_col"), rs.getInt("level")))
                 .list();
     }
 
@@ -87,8 +87,11 @@ class ColonyRepository {
     }
 
     private void insertBuilding(UUID id, PlacedBuilding b) {
-        jdbc.sql("INSERT INTO placed_building (colony_id, plot_row, plot_col, type) VALUES (:id, :row, :col, :type)")
+        jdbc.sql("""
+                        INSERT INTO placed_building (colony_id, plot_row, plot_col, type, level)
+                        VALUES (:id, :row, :col, :type, :level)""")
                 .param("id", id).param("row", b.row()).param("col", b.col()).param("type", b.type())
+                .param("level", b.level())
                 .update();
     }
 

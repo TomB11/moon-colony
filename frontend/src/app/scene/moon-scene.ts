@@ -21,6 +21,8 @@ interface Standing {
   model: BuildingModel;
   age: number;
   leaving: boolean;
+  /** Size to pop up from: nothing for a new building, most of its height for an upgraded one. */
+  grewFrom: number;
 }
 
 export interface SceneEvents {
@@ -83,7 +85,7 @@ export class MoonScene {
       this.grid = grid;
       this.dome.show(grid);
     }
-    const wanted = new Map(buildings.map((b) => [`${b.type}@${b.row},${b.col}`, b]));
+    const wanted = new Map(buildings.map((b) => [`${b.type}${b.level}@${b.row},${b.col}`, b]));
     for (const [key, s] of this.standing) {
       if (!wanted.has(key) && !s.leaving) {
         s.leaving = true;
@@ -99,14 +101,35 @@ export class MoonScene {
         }
         continue;
       }
-      const model = createBuilding(building.type);
+      const upgraded = this.clearUpgraded(building);
+      const model = createBuilding(building.type, building.level);
       model.object.position.set(building.col * PLOT_SIZE, 0, building.row * PLOT_SIZE);
       model.object.userData['plot'] = { row: building.row, col: building.col };
       this.town.add(model.object);
-      this.standing.set(key, { building, model, age: firstLook ? POP_TIME : 0, leaving: false });
+      this.standing.set(key, {
+        building,
+        model,
+        age: firstLook ? POP_TIME : 0,
+        leaving: false,
+        grewFrom: upgraded ? 0.7 : 0,
+      });
     }
     this.colonists.show(colonists, this.grid);
     lampMaterial.color.set(powered ? LIT : 0x4a4d78);
+  }
+
+  /** Takes the lower level of an upgraded building away at once, so the new one grows out of it. */
+  private clearUpgraded(next: PlacedBuilding): boolean {
+    for (const [key, s] of this.standing) {
+      const { type, row, col, level } = s.building;
+      if (type === next.type && row === next.row && col === next.col && level < next.level) {
+        this.town.remove(s.model.object);
+        disposeModel(s.model.object);
+        this.standing.delete(key);
+        return true;
+      }
+    }
+    return false;
   }
 
   growDome(to: number, done: () => void): void {
@@ -261,7 +284,7 @@ export class MoonScene {
         this.standing.delete(key);
         continue;
       }
-      const size = s.leaving ? 1 - t * t : popUp(t);
+      const size = s.leaving ? 1 - t * t : s.grewFrom + (1 - s.grewFrom) * popUp(t);
       s.model.object.scale.set(Math.min(1, 0.6 + size * 0.4), Math.max(0.001, size), Math.min(1, 0.6 + size * 0.4));
       s.model.animate?.(time + s.building.row * 1.7 + s.building.col);
     }

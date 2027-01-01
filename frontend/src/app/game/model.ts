@@ -1,5 +1,6 @@
 /** Shapes sent by the backend. All game rules live there; the browser only shows their results. */
 
+/** The figures are for level 1. */
 export interface BuildingType {
   id: string;
   nameEn: string;
@@ -11,6 +12,8 @@ export interface BuildingType {
   water: number;
   morale: number;
   housing: number;
+  /** Prices of level 2, level 3 and so on. */
+  upgradeCosts: number[];
 }
 
 export interface Game {
@@ -18,6 +21,8 @@ export interface Game {
   speeds: number[];
   demolishRefund: number;
   waterPerColonist: number;
+  /** How many times the level 1 figures count at each level. */
+  levelMultipliers: number[];
   buildings: BuildingType[];
 }
 
@@ -29,6 +34,7 @@ export interface Plot {
 /** Row and column are counted from City Hall at (0, 0). */
 export interface PlacedBuilding extends Plot {
   type: string;
+  level: number;
 }
 
 export interface Supply {

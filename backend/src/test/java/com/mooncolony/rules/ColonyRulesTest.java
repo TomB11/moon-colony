@@ -52,6 +52,32 @@ class ColonyRulesTest {
     }
 
     @Test
+    void upgradingMultipliesEveryFigureOnTheSamePlot() {
+        var mine = rules.build(colony(1130, 5, 5, 0), "regolith_mine", 1, 1);
+        var level2 = rules.upgrade(mine, 1, 1);
+        assertThat(level2.money()).isEqualTo(500);
+        assertThat(level2.buildings()).hasSize(2);
+        assertThat(rules.stats(level2).miningIncome()).isEqualTo(40);
+        assertThat(rules.stats(level2).electricity().used()).isEqualTo(8);
+        assertThat(rules.stats(level2).morale()).isEqualTo(54);
+
+        var level3 = rules.upgrade(level2, 1, 1);
+        assertThat(level3.money()).isZero();
+        assertThat(rules.stats(level3).morale()).isEqualTo(51);
+        assertRefused(Code.TOP_LEVEL, () -> rules.upgrade(level3, 1, 1));
+        assertRefused(Code.NOT_ENOUGH_MONEY, () -> rules.upgrade(level3, 0, 0));
+        assertRefused(Code.PLOT_EMPTY, () -> rules.upgrade(level3, 2, 2));
+        assertThat(rules.demolish(level3, 1, 1).money()).isEqualTo((250 + 380 + 500) / 2.0);
+    }
+
+    @Test
+    void cityHallCanBeUpgraded() {
+        var upgraded = rules.stats(rules.upgrade(start, 0, 0));
+        assertThat(upgraded.electricity().produced()).isEqualTo(20);
+        assertThat(upgraded.housing()).isEqualTo(10);
+    }
+
+    @Test
     void saysWhyNobodyArrives() {
         assertThat(rules.stats(start).arrivalsStatus()).isEqualTo(ArrivalsStatus.NO_HOUSING);
         assertThat(rules.stats(rules.build(start, "housing_module", 0, 1)).arrivalsStatus())

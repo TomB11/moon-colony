@@ -113,6 +113,7 @@ export class ExpansionCard {
     const colony = this.store.colony()!;
     const { stats } = colony;
     const goal = stats.expansion!;
+    if (colony.buildings.length >= colony.grid ** 2 && !goal.ready) return 'adviceFull';
     if (stats.electricity.balance < 0) return 'adviceShortagePower';
     if (stats.water.balance < 0) return 'adviceShortageWater';
     if (goal.ready) return 'adviceReady';

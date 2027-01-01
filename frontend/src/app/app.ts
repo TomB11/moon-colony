@@ -47,7 +47,7 @@ import { Hud } from './ui/hud';
       left: 16px;
     }
     aside.right {
-      top: 64px;
+      top: 100px;
       right: 16px;
       left: auto;
     }
@@ -66,7 +66,7 @@ import { Hud } from './ui/hud';
     .notice .action {
       margin-top: 10px;
     }
-    @media (max-width: 1240px) {
+    @media (max-width: 1300px) {
       aside,
       aside.right {
         top: 150px;

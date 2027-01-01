@@ -70,6 +70,17 @@ class ColonyApiTest {
     }
 
     @Test
+    void savesAnUpgradeAndADoubleClickBuysOnlyOne() throws Exception {
+        for (int i = 0; i < 2; i++) {
+            send(post(colony + "/buildings/0/0/upgrade"), "{\"fromLevel\":1}").andExpect(status().isOk());
+        }
+        mvc.perform(get(colony))
+                .andExpect(jsonPath("$.buildings[0].level").value(2))
+                .andExpect(jsonPath("$.money").value(500))
+                .andExpect(jsonPath("$.stats.housing").value(10));
+    }
+
+    @Test
     void repeatingARequestForTheSameDayDoesNotSkipTime() throws Exception {
         send(post(colony + "/days"), "{\"fromDay\":0}").andExpect(jsonPath("$.day").value(1));
         send(post(colony + "/days"), "{\"fromDay\":0}").andExpect(jsonPath("$.day").value(1));

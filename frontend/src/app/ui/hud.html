@@ -51,7 +51,12 @@
   </div>
   }
   <button type="button" class="small" (click)="askingNew.set(!askingNew())">{{ texts.get('newColony') }}</button>
-  <button type="button" class="small" lang="{{ texts.language() === 'sk' ? 'en' : 'sk' }}" (click)="switchLanguage()">
+  <button
+    type="button"
+    class="small"
+    lang="{{ texts.language() === 'sk' ? 'en' : 'sk' }}"
+    (click)="texts.switchLanguage()"
+  >
     {{ texts.language() === 'sk' ? 'English' : 'Slovensky' }}
   </button>
 </div>
