@@ -9,7 +9,7 @@ export const PLOT_SIZE = 2;
 export const STREET_DEPTH = 0.045;
 const RIBS = 24;
 /** The dome is flatter than half a ball. */
-const FLATTEN = 0.62;
+export const FLATTEN = 0.62;
 const SIGNAL_ON = 0xff9a3c;
 const SIGNAL_OFF = 0x5a3a20;
 const MAX_GRID = 13;

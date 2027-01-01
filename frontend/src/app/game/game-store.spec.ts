@@ -1,10 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Box3, Object3D, Vector3 } from 'three';
+import { Box3, Mesh, Object3D, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBuilding } from '../scene/building-models';
 import { createCityHall } from '../scene/city-hall';
+import { FLATTEN, PLOT_SIZE, domeRadius } from '../scene/dome';
+import { CLEAR_GROUND } from '../scene/moon';
 import { ColonyApi } from './colony-api';
 import { GameStore } from './game-store';
 import { BuildingType, Colony, Effect, Game, PlotPreview } from './model';
@@ -165,7 +167,19 @@ describe('plot previews', () => {
 });
 
 describe('createBuilding', () => {
-  const types = ['solar_plant', 'water_pump', 'housing_module', 'shop', 'restaurant', 'park', 'regolith_mine'];
+  const types = [
+    'solar_plant',
+    'water_pump',
+    'housing_module',
+    'shop',
+    'restaurant',
+    'park',
+    'regolith_mine',
+    'school',
+    'small_office',
+    'office_tower',
+    'company_hq',
+  ];
   const size = (object: Object3D) => new Box3().setFromObject(object).getSize(new Vector3());
 
   it.each(types)('draws %s taller at every level, within its plot', (type) => {
@@ -175,6 +189,37 @@ describe('createBuilding', () => {
     for (const { x, z } of sizes) {
       expect(Math.max(x, z)).toBeLessThan(2);
     }
+  });
+
+  it('draws offices as the tallest buildings, each taller than the last', () => {
+    for (const level of [1, 2, 3]) {
+      const heights = ['housing_module', 'small_office', 'office_tower', 'company_hq'].map(
+        (type) => size(createBuilding(type, level).object).y,
+      );
+      expect(heights).toEqual([...heights].sort((a, b) => a - b));
+      expect(new Set(heights).size).toBe(4);
+    }
+  });
+
+  it.each([7, 9])('keeps level 3 towers under a dome of %i × %i, also in the corner', (grid) => {
+    const radius = domeRadius(grid);
+    const corner = ((grid - 1) / 2) * PLOT_SIZE;
+    for (const type of ['small_office', 'office_tower', 'company_hq', 'school']) {
+      createBuilding(type, 3).object.traverse((part) => {
+        const position = (part as Mesh).geometry?.getAttribute('position');
+        for (let i = 0; i < (position?.count ?? 0); i++) {
+          const [x, y, z] = [position.getX(i) + corner, position.getY(i) / FLATTEN, position.getZ(i) + corner];
+          // A little less than the glass itself, for the ribs.
+          if (Math.hypot(x, y, z) > radius - 0.1) {
+            throw new Error(`${type} breaks the glass at ${x}, ${y}, ${z}`);
+          }
+        }
+      });
+    }
+  });
+
+  it('leaves room around the largest dome', () => {
+    expect(CLEAR_GROUND).toBeGreaterThan(domeRadius(9) + 0.35);
   });
 
   it('draws the town hall taller at every level, beside the same rocket', () => {

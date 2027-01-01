@@ -452,7 +452,7 @@ export function drawPortraits(types: string[]): Record<string, string> {
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.normalBias = 0.01;
-  Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 30, far: 50 });
+  Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 30, far: 50 });
   renderer.shadowMap.enabled = true;
   const camera = new THREE.OrthographicCamera();
 
