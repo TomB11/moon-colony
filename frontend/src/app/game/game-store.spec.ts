@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { Box3, Vector3 } from 'three';
+import { Box3, Object3D, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBuilding } from '../scene/building-models';
+import { createCityHall } from '../scene/city-hall';
 import { ColonyApi } from './colony-api';
 import { GameStore } from './game-store';
 import { BuildingType, Colony, Game } from './model';
@@ -32,6 +33,11 @@ describe('GameStore', () => {
     TestBed.configureTestingModule({ providers: [{ provide: ColonyApi, useValue: api }] });
     store = TestBed.inject(GameStore);
   });
+  /** A new game whose landing has been watched. */
+  const startPlaying = async () => {
+    await store.start();
+    store.landingShown();
+  };
   afterEach(() => vi.useRealTimers());
 
   it('opens the saved colony, or a new one when it is gone', async () => {
@@ -45,7 +51,7 @@ describe('GameStore', () => {
   });
 
   it('runs days at the chosen speed and stops on pause', async () => {
-    await store.start();
+    await startPlaying();
     await vi.advanceTimersByTimeAsync(5000);
     expect(store.colony()?.day).toBe(1);
     store.setSpeed(4);
@@ -56,8 +62,27 @@ describe('GameStore', () => {
     expect(store.colony()?.day).toBe(5);
   });
 
-  it('shows a refusal for a moment and keeps playing', async () => {
+  it('opens a new game with the landing and starts the first day after it', async () => {
     await store.start();
+    expect(store.landing()).toBe(true);
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(api.advanceDay).not.toHaveBeenCalled();
+    store.landingShown();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(store.colony()?.day).toBe(1);
+
+    await store.newColony();
+    expect(store.landing()).toBe(true);
+  });
+
+  it('shows no landing for a saved colony', async () => {
+    localStorage.setItem('moon-colony.colony-id', 'moon');
+    await store.start();
+    expect(store.landing()).toBe(false);
+  });
+
+  it('shows a refusal for a moment and keeps playing', async () => {
+    await startPlaying();
     store.chooseBlueprint(SHOP);
     api.build.mockRejectedValueOnce(refusal(409, 'PLOT_TAKEN'));
     await store.usePlot({ row: 0, col: 0 });
@@ -69,7 +94,7 @@ describe('GameStore', () => {
   });
 
   it('stops time when the server is lost and goes on after reconnecting', async () => {
-    await store.start();
+    await startPlaying();
     api.advanceDay.mockRejectedValueOnce(refusal(0));
     await vi.advanceTimersByTimeAsync(20000);
     expect(store.offline()).toBe(true);
@@ -80,7 +105,7 @@ describe('GameStore', () => {
   });
 
   it('holds time still while the dome grows', async () => {
-    await store.start();
+    await startPlaying();
     await store.expand();
     expect(store.expanding()).toBe(true);
     await vi.advanceTimersByTimeAsync(20000);
@@ -92,10 +117,23 @@ describe('GameStore', () => {
 });
 
 describe('createBuilding', () => {
-  it.each(['city_hall', 'solar_plant', 'water_pump', 'housing_module', 'shop', 'restaurant', 'park', 'regolith_mine'])(
-    'draws %s',
-    (type) => {
-      expect(createBuilding(type).object.children.length).toBeGreaterThan(0);
-    },
-  );
+  const types = ['solar_plant', 'water_pump', 'housing_module', 'shop', 'restaurant', 'park', 'regolith_mine'];
+  const size = (object: Object3D) => new Box3().setFromObject(object).getSize(new Vector3());
+
+  it.each(types)('draws %s taller at every level, within its plot', (type) => {
+    const sizes = [1, 2, 3].map((level) => size(createBuilding(type, level).object));
+    expect(sizes[1].y).toBeGreaterThan(sizes[0].y);
+    expect(sizes[2].y).toBeGreaterThan(sizes[1].y);
+    for (const { x, z } of sizes) {
+      expect(Math.max(x, z)).toBeLessThan(2);
+    }
+  });
+
+  it('draws the town hall taller at every level, beside the same rocket', () => {
+    const halls = [1, 2, 3].map((level) => createCityHall(level).parts);
+    const heights = halls.map(({ hall }) => size(hall).y);
+    expect(heights[1]).toBeGreaterThan(heights[0]);
+    expect(heights[2]).toBeGreaterThan(heights[1]);
+    expect(size(halls[2].rocket).y).toBeCloseTo(size(halls[0].rocket).y);
+  });
 });

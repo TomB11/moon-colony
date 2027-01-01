@@ -98,11 +98,11 @@ const FIGURES = ['income', 'housing', 'electricity', 'water', 'morale'] as const
       height: 32px;
       margin: -5px -7px 0 0;
       border: 0;
-      border-radius: 9px;
+      border-radius: 5px;
       background: none;
     }
     .close:hover {
-      background: var(--caption-deep);
+      background: var(--raised-more);
     }
     ul {
       margin: 3px 0 10px;
@@ -122,16 +122,16 @@ const FIGURES = ['income', 'housing', 'electricity', 'water', 'morale'] as const
       height: 20px;
     }
     .good {
-      color: #0b6b61;
+      color: var(--good);
     }
     .bad {
-      color: var(--red);
+      color: var(--bad);
     }
     .warning {
       margin-bottom: 8px;
       padding: 7px 10px;
-      border-radius: 9px;
-      background: #ffd3d3;
+      border-radius: 5px;
+      background: var(--bad-field);
     }
     .action {
       width: 100%;
@@ -157,8 +157,8 @@ const FIGURES = ['income', 'housing', 'electricity', 'water', 'morale'] as const
     .next {
       min-width: 52px;
       padding: 0 7px;
-      border-radius: 7px;
-      background: var(--suit);
+      border-radius: 4px;
+      background: var(--raised);
       text-align: right;
     }
     .note {

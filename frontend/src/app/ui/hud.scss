@@ -14,10 +14,10 @@ button {
 }
 
 h1 {
-  color: var(--yellow);
-  font: 400 32px/1 var(--display);
-  -webkit-text-stroke: 7px var(--ink);
-  paint-order: stroke fill;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.1;
+  text-shadow: 0 1px 12px rgb(0 0 0 / 80%);
   white-space: nowrap;
 }
 
@@ -44,17 +44,17 @@ h1 {
     min-width: 36px;
     height: 32px;
     border: 0;
-    border-radius: 9px;
+    border-radius: 5px;
     background: none;
     font-weight: 600;
 
     &:hover {
-      background: var(--caption-deep);
+      background: var(--raised);
     }
 
     &.on {
-      background: var(--ink);
-      color: var(--yellow);
+      background: var(--raised-more);
+      color: var(--accent);
     }
   }
 
@@ -76,21 +76,21 @@ h1 {
     padding: 8px 14px 9px 11px;
 
     & + li {
-      border-left: 2px solid var(--caption-deep);
+      border-left: var(--line);
     }
 
     &:first-child {
-      border-radius: 11px 0 0 11px;
+      border-radius: 7px 0 0 7px;
     }
 
     &:last-child {
-      border-radius: 0 11px 11px 0;
+      border-radius: 0 7px 7px 0;
     }
   }
 
   mc-icon {
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
   }
 
   div {
@@ -100,7 +100,8 @@ h1 {
 
 .label {
   display: block;
-  font-size: 12px;
+  color: var(--text-soft);
+  font-size: 13px;
   line-height: 1.2;
   white-space: nowrap;
 }
@@ -112,40 +113,44 @@ h1 {
   white-space: nowrap;
 
   strong {
-    font: 400 21px/1.15 var(--display);
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
   }
 
   small {
-    font-size: 12px;
+    color: var(--text-soft);
+    font-size: 13px;
   }
 }
 
 .bar {
   display: block;
-  height: 5px;
+  height: 3px;
   margin-top: 2px;
   border-radius: 3px;
-  background: var(--caption-deep);
+  background: var(--raised-more);
   overflow: hidden;
 
   i {
     display: block;
     height: 100%;
     border-radius: 3px;
-    background: var(--blue);
+    background: var(--text-main);
     transition: width 0.4s;
   }
 }
 
 .bad {
-  background: #ffd3d3;
+  background: var(--bad-field);
 
   strong {
-    color: var(--red);
+    color: var(--bad);
   }
 
   .bar i {
-    background: var(--red);
+    background: var(--bad);
   }
 }
 
@@ -159,15 +164,14 @@ h1 {
 .small {
   min-height: 36px;
   padding: 5px 12px;
-  border: 2px solid var(--caption-deep);
-  border-radius: 10px;
-  background: rgb(27 29 77 / 75%);
-  color: var(--caption);
+  border: var(--line);
+  border-radius: 6px;
+  background: var(--panel);
   font-size: 13px;
   white-space: nowrap;
 
   &:hover {
-    background: var(--ink);
+    background: var(--panel-solid);
   }
 }
 
@@ -181,6 +185,7 @@ h1 {
   gap: 8px;
   width: 270px;
   padding: 14px;
+  background: var(--panel-solid);
   pointer-events: auto;
 }
 

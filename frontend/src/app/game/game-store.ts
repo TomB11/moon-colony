@@ -20,6 +20,9 @@ export class GameStore {
   /** True while the dome is growing; time stands still so the player can watch. */
   readonly expanding = signal(false);
 
+  /** True while a new game opens with the landing; the first day starts after it. */
+  readonly landing = signal(false);
+
   /** The building chosen in the menu, waiting for a plot. */
   readonly blueprint = signal<BuildingType | null>(null);
   readonly selectedPlot = signal<Plot | null>(null);
@@ -42,17 +45,14 @@ export class GameStore {
     await this.enqueue(async () => {
       this.game.set(await this.api.game());
       const id = localStorage.getItem(STORAGE_KEY);
-      this.open(id ? await this.loadOrCreate(id) : await this.api.create());
+      await (id ? this.loadOrCreate(id) : this.create());
     });
     this.scheduleDay();
   }
 
   async newColony(): Promise<void> {
     await this.enqueue(async () => {
-      this.open(await this.api.create());
-      this.blueprint.set(null);
-      this.selectedPlot.set(null);
-      this.speed.set(1);
+      await this.create();
     });
     this.scheduleDay();
   }
@@ -102,6 +102,11 @@ export class GameStore {
     this.scheduleDay();
   }
 
+  landingShown(): void {
+    this.landing.set(false);
+    this.scheduleDay();
+  }
+
   async reconnect(): Promise<void> {
     this.offline.set(false);
     await (this.colony() ? this.nextDay() : this.start());
@@ -111,7 +116,7 @@ export class GameStore {
   scheduleDay(): void {
     clearTimeout(this.clock);
     const game = this.game();
-    if (!game || !this.speed() || this.offline() || this.expanding() || document.hidden) {
+    if (!game || !this.speed() || this.offline() || this.expanding() || this.landing() || document.hidden) {
       return;
     }
     this.clock = setTimeout(() => this.nextDay(), (game.secondsPerDay * 1000) / this.speed());
@@ -156,12 +161,22 @@ export class GameStore {
     this.colony.set(colony);
   }
 
-  private async loadOrCreate(id: string): Promise<Colony> {
+  private async create(): Promise<void> {
+    const colony = await this.api.create();
+    this.blueprint.set(null);
+    this.selectedPlot.set(null);
+    this.expanding.set(false);
+    this.speed.set(1);
+    this.landing.set(true);
+    this.open(colony);
+  }
+
+  private async loadOrCreate(id: string): Promise<void> {
     try {
-      return await this.api.load(id);
+      this.open(await this.api.load(id));
     } catch (error) {
       if (error instanceof HttpErrorResponse && (error.status === 404 || error.status === 400)) {
-        return this.api.create();
+        return this.create();
       }
       throw error;
     }

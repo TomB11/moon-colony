@@ -4,15 +4,19 @@ import { PlacedBuilding, Plot } from '../game/model';
 import { BuildingModel, createBuilding } from './building-models';
 import { Colonists } from './colonists';
 import { Dome, PLOT_SIZE } from './dome';
-import { disposeModel, inkMaterial, lampMaterial } from './kit';
+import { disposeModel, setPower } from './kit';
+import { Landing, Shot } from './landing';
+import { addLight } from './light';
 import { MOON_RADIUS, createMoon } from './moon';
-import { LIT, RED, TEAL, YELLOW } from './palette';
 import { Sky } from './sky';
 
 const FIELD_OF_VIEW = 28;
 /** Angle of the camera above the ground. */
 const TILT = THREE.MathUtils.degToRad(25);
-const POP_TIME = 0.55;
+const POP_TIME = 0.7;
+/** Where the camera starts, as a turn around the vertical axis. */
+const START_AZIMUTH = Math.PI / 4;
+const CURSOR_COLORS = { look: 0xf2c879, free: 0xd8f0e2, refused: 0xe0503f };
 /** A press that moves further than this many pixels turns the camera instead of using a plot. */
 const DRAG_LIMIT = 6;
 
@@ -21,7 +25,7 @@ interface Standing {
   model: BuildingModel;
   age: number;
   leaving: boolean;
-  /** Size to pop up from: nothing for a new building, most of its height for an upgraded one. */
+  /** Height to rise from: nothing for a new building, most of its height for an upgraded one. */
   grewFrom: number;
 }
 
@@ -51,6 +55,7 @@ export class MoonScene {
 
   private grid = 0;
   private zoom = 1;
+  private landing: Landing | null = null;
   private ghost: { type: string; object: THREE.Group; material: THREE.MeshBasicMaterial } | null = null;
 
   constructor(
@@ -61,16 +66,16 @@ export class MoonScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.castShadows(addLight(this.renderer, this.scene));
 
     this.scene.add(this.sky.object, createMoon(), this.dome.object, this.colonists.object, this.town, this.cursor);
-    this.addLights();
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enablePan = false;
     this.controls.enableZoom = false;
     this.controls.enableDamping = true;
     this.controls.minPolarAngle = this.controls.maxPolarAngle = Math.PI / 2 - TILT;
-    this.camera.position.set(1, 1, 1);
+    this.camera.position.setFromSphericalCoords(1, Math.PI / 2 - TILT, START_AZIMUTH);
 
     this.listen();
     this.resizes = new ResizeObserver(() => this.resize());
@@ -78,8 +83,9 @@ export class MoonScene {
     this.renderer.setAnimationLoop(() => this.frame());
   }
 
-  /** Shows the colony. Buildings that are new pop up, and missing ones sink. */
+  /** Shows the colony. New buildings rise from the ground, and missing ones sink. */
   showColony(buildings: PlacedBuilding[], colonists: number, grid: number, powered: boolean): void {
+    this.endLanding();
     const firstLook = this.grid === 0 || grid < this.grid;
     if (firstLook) {
       this.grid = grid;
@@ -115,7 +121,7 @@ export class MoonScene {
       });
     }
     this.colonists.show(colonists, this.grid);
-    lampMaterial.color.set(powered ? LIT : 0x4a4d78);
+    setPower(powered);
   }
 
   /** Takes the lower level of an upgraded building away at once, so the new one grows out of it. */
@@ -123,13 +129,42 @@ export class MoonScene {
     for (const [key, s] of this.standing) {
       const { type, row, col, level } = s.building;
       if (type === next.type && row === next.row && col === next.col && level < next.level) {
-        this.town.remove(s.model.object);
-        disposeModel(s.model.object);
+        this.remove(s);
         this.standing.delete(key);
         return true;
       }
     }
     return false;
+  }
+
+  /** Plays the opening of a new game on the bare Moon. It stays at its last picture until showColony. */
+  land(grid: number, done: () => void): void {
+    this.endLanding();
+    for (const s of this.standing.values()) {
+      this.remove(s);
+    }
+    this.standing.clear();
+    this.colonists.show(0, grid);
+    this.grid = 0;
+    this.controls.enabled = false;
+    setPower(true);
+    this.landing = new Landing(this.dome, grid, done);
+    this.scene.add(this.landing.object);
+  }
+
+  private endLanding(): void {
+    if (this.landing) {
+      this.scene.remove(this.landing.object);
+      this.landing.dispose();
+      this.landing = null;
+      this.controls.enabled = true;
+      this.camera.position.setFromSphericalCoords(1, Math.PI / 2 - TILT, START_AZIMUTH).add(this.controls.target);
+    }
+  }
+
+  private remove(standing: Standing): void {
+    this.town.remove(standing.model.object);
+    disposeModel(standing.model.object);
   }
 
   growDome(to: number, done: () => void): void {
@@ -154,14 +189,14 @@ export class MoonScene {
       }
     }
     this.cursor.visible = !!plot;
-    const color = blueprint ? (allowed ? TEAL : RED) : YELLOW;
+    const color = blueprint ? (allowed ? CURSOR_COLORS.free : CURSOR_COLORS.refused) : CURSOR_COLORS.look;
     (this.cursor.material as THREE.MeshBasicMaterial).color.set(color);
     if (plot) {
-      this.cursor.position.set(plot.col * PLOT_SIZE, 0.05, plot.row * PLOT_SIZE);
+      this.cursor.position.set(plot.col * PLOT_SIZE, 0.012, plot.row * PLOT_SIZE);
     }
     if (this.ghost) {
       this.ghost.object.visible = !!plot;
-      this.ghost.material.color.set(allowed ? 0xb8fff4 : 0xff9aa6);
+      this.ghost.material.color.set(allowed ? 0xcfe8dc : 0xe88a7c);
       this.ghost.object.position.copy(this.cursor.position);
     }
   }
@@ -175,16 +210,13 @@ export class MoonScene {
     this.renderer.dispose();
   }
 
-  private addLights(): void {
-    const sun = new THREE.DirectionalLight(0xfff1d8, 2.7);
-    sun.position.set(26, 30, 8);
+  private castShadows(sun: THREE.DirectionalLight): void {
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.bias = -0.0006;
-    sun.shadow.normalBias = 0.03;
-    const reach = 18;
-    Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 5, far: 80 });
-    this.scene.add(sun, new THREE.HemisphereLight(0xb9c4ff, 0x6a5a9a, 1.5));
+    sun.shadow.mapSize.set(4096, 4096);
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.02;
+    const reach = 17;
+    Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 5, far: 90 });
   }
 
   private listen(): void {
@@ -218,7 +250,7 @@ export class MoonScene {
       'wheel',
       (e) => {
         e.preventDefault();
-        this.zoom = THREE.MathUtils.clamp(this.zoom * Math.exp(e.deltaY * 0.001), 0.55, 1.25);
+        this.zoom = THREE.MathUtils.clamp(this.zoom * Math.exp(e.deltaY * 0.001), 0.36, 1.25);
       },
       { ...options, passive: false },
     );
@@ -266,6 +298,7 @@ export class MoonScene {
     const delta = Math.min(this.timer.getDelta(), 0.1);
     const time = this.timer.getElapsed();
 
+    this.landing?.update(delta);
     this.dome.update(delta);
     this.updateTown(delta, this.calm ? 0 : time);
     this.colonists.update(this.calm ? 0 : delta, this.calm ? 0 : time);
@@ -279,13 +312,12 @@ export class MoonScene {
       s.age += delta;
       const t = Math.min(1, s.age / POP_TIME);
       if (s.leaving && t >= 1) {
-        this.town.remove(s.model.object);
-        disposeModel(s.model.object);
+        this.remove(s);
         this.standing.delete(key);
         continue;
       }
-      const size = s.leaving ? 1 - t * t : s.grewFrom + (1 - s.grewFrom) * popUp(t);
-      s.model.object.scale.set(Math.min(1, 0.6 + size * 0.4), Math.max(0.001, size), Math.min(1, 0.6 + size * 0.4));
+      const size = s.leaving ? 1 - t * t : s.grewFrom + (1 - s.grewFrom) * rise(t);
+      s.model.object.scale.y = Math.max(0.001, size);
       s.model.animate?.(time + s.building.row * 1.7 + s.building.col);
     }
   }
@@ -294,26 +326,37 @@ export class MoonScene {
   private updateCamera(): void {
     const radius = this.dome.framedRadius || 1;
     const narrow = Math.max(1, 1 / this.camera.aspect);
-    const distance = radius * 5.1 * narrow * this.zoom;
-    this.controls.target.set(0, radius * 0.1, 0);
-    const offset = this.camera.position.clone().sub(this.controls.target).setLength(distance);
-    this.camera.position.copy(this.controls.target).add(offset);
-    this.controls.update();
+    const usual: Shot = {
+      target: new THREE.Vector3(0, radius * 0.1, 0),
+      distance: radius * 4.2 * narrow * this.zoom,
+      azimuth: START_AZIMUTH,
+      elevation: TILT,
+    };
+    this.controls.target.copy(usual.target);
+    if (this.landing) {
+      const { target, distance, azimuth, elevation } = this.landing.shot(usual);
+      // The same scene has to fit on a phone held upright.
+      const room = Math.min(distance * Math.min(narrow, 1.5), Math.max(distance, usual.distance));
+      this.camera.position.setFromSphericalCoords(room, Math.PI / 2 - elevation, azimuth).add(target);
+      this.camera.lookAt(target);
+    } else {
+      const offset = this.camera.position.clone().sub(usual.target).setLength(usual.distance);
+      this.camera.position.copy(usual.target).add(offset);
+      this.controls.update();
+    }
     const height = this.camera.position.y;
     this.sky.update(this.camera, Math.acos(MOON_RADIUS / (MOON_RADIUS + height)), this.timer.getElapsed());
   }
 }
 
-/** Overshoots a little and settles, like something inflated quickly. */
-function popUp(t: number): number {
-  const s = 1.9;
-  const u = t - 1;
-  return 1 + (s + 1) * u * u * u + s * u * u;
+/** Rises quickly and comes to rest gently. */
+function rise(t: number): number {
+  return 1 - Math.pow(1 - t, 3);
 }
 
 function createCursor(): THREE.Mesh {
-  const outer = 0.99;
-  const inner = 0.86;
+  const outer = 0.86;
+  const inner = 0.81;
   const shape = new THREE.Shape([
     new THREE.Vector2(-outer, -outer),
     new THREE.Vector2(outer, -outer),
@@ -330,7 +373,7 @@ function createCursor(): THREE.Mesh {
   );
   const cursor = new THREE.Mesh(
     new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: YELLOW }),
+    new THREE.MeshBasicMaterial({ color: CURSOR_COLORS.look }),
   );
   cursor.visible = false;
   return cursor;
@@ -338,9 +381,9 @@ function createCursor(): THREE.Mesh {
 
 function createGhost(type: string) {
   const object = createBuilding(type).object;
-  const material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55 });
+  const material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5 });
   object.traverse((child) => {
-    if (child instanceof THREE.Mesh && child.material !== inkMaterial) {
+    if (child instanceof THREE.Mesh) {
       child.material = material;
       child.castShadow = false;
     }
@@ -350,13 +393,16 @@ function createGhost(type: string) {
 
 /** Pictures of the buildings for the menu, drawn from the same models that stand in the colony. */
 export function drawPortraits(types: string[]): Record<string, string> {
-  const size = 224;
+  const [width, height] = [372, 252];
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
-  renderer.setSize(size, size, false);
+  renderer.setSize(width, height, false);
   const scene = new THREE.Scene();
-  const sun = new THREE.DirectionalLight(0xfff1d8, 2.7);
-  sun.position.set(5, 6, 2);
-  scene.add(sun, new THREE.HemisphereLight(0xb9c4ff, 0x6a5a9a, 1.5));
+  const sun = addLight(renderer, scene);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.normalBias = 0.01;
+  Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 30, far: 50 });
+  renderer.shadowMap.enabled = true;
   const camera = new THREE.OrthographicCamera();
 
   const portraits: Record<string, string> = {};
@@ -365,10 +411,10 @@ export function drawPortraits(types: string[]): Record<string, string> {
     model.animate?.(0.6);
     scene.add(model.object);
     const bounds = new THREE.Box3().setFromObject(model.object).getBoundingSphere(new THREE.Sphere());
-    camera.position.copy(bounds.center).add(new THREE.Vector3(10, 7.5, 10));
+    camera.position.copy(bounds.center).add(new THREE.Vector3(10, 7, 10));
     camera.lookAt(bounds.center);
-    const half = bounds.radius * 1.0;
-    Object.assign(camera, { left: -half, right: half, top: half, bottom: -half });
+    const half = bounds.radius * 0.72;
+    Object.assign(camera, { left: (-half * width) / height, right: (half * width) / height, top: half, bottom: -half });
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
     portraits[type] = renderer.domElement.toDataURL();

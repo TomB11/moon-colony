@@ -1,10 +1,17 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { solidMaterial, ModelKit, box, cylinder, ring } from './kit';
-import { DECK, DECK_ALT, ORANGE, STEEL, STEEL_DARK, SUIT, YELLOW } from './palette';
+import { ModelKit, box, cylinder, material, paint, ring } from './kit';
+import { SUN_DIRECTION } from './light';
+import { ASPHALT, CONCRETE, CONCRETE_DARK, GRASS, STEEL, STEEL_DARK, WHITE_PAINT } from './palette';
 
 export const PLOT_SIZE = 2;
-const RIBS = 16;
+/** The streets between the plots lie this much lower. */
+export const STREET_DEPTH = 0.045;
+const RIBS = 24;
+/** The dome is flatter than half a ball. */
+const FLATTEN = 0.62;
+const SIGNAL_ON = 0xff9a3c;
+const SIGNAL_OFF = 0x5a3a20;
 const MAX_GRID = 13;
 /** How long the dome takes to grow, in seconds. */
 const GROWTH_TIME = 5.5;
@@ -20,9 +27,11 @@ export class Dome {
 
   private readonly shell = new THREE.Group();
   private readonly deck: THREE.Mesh;
+  private readonly lawn: THREE.Mesh;
   private readonly rim = new THREE.Group();
-  private readonly lamps: THREE.MeshBasicMaterial;
-  private readonly glass: THREE.ShaderMaterial;
+  private readonly signals = new THREE.MeshBasicMaterial({ color: SIGNAL_ON });
+  private readonly glass = glassMaterial();
+  private readonly frame = frameMaterial();
   private readonly plots: THREE.InstancedMesh;
 
   private radius = 0;
@@ -30,46 +39,41 @@ export class Dome {
   private growth: { from: number; to: number; time: number; done: () => void } | null = null;
 
   constructor() {
-    this.glass = glassMaterial();
-    const glass = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2), this.glass);
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 32, 0, Math.PI * 2, 0, Math.PI / 2), this.glass);
     glass.renderOrder = 10;
-    const frame = new THREE.Mesh(frameGeometry(), frameMaterial());
+    const frame = new THREE.Mesh(frameGeometry(), this.frame);
     frame.renderOrder = 11;
     this.shell.add(glass, frame);
 
-    this.deck = new THREE.Mesh(
-      new THREE.CylinderGeometry(1, 1.03, 0.16, 96).translate(0, -0.1, 0),
-      new THREE.MeshToonMaterial({ color: STEEL_DARK, gradientMap: solidMaterial.gradientMap }),
-    );
+    const slabShape = new THREE.CylinderGeometry(1, 1.02, 0.12, 128).translate(0, -0.06 - STREET_DEPTH - 0.006, 0);
+    this.deck = new THREE.Mesh(paint(slabShape, CONCRETE_DARK), material('plaster'));
     this.deck.receiveShadow = true;
 
-    // Feet that slide outwards when the dome grows.
-    this.lamps = new THREE.MeshBasicMaterial({ color: YELLOW });
-    const foot = new ModelKit()
-      .add(box(0.7, 0.5, 0.62), SUIT, { at: [0, 0.16, 0] })
-      .add(box(0.5, 0.16, 0.74), ORANGE, { at: [0.1, 0.48, 0] })
-      .add(cylinder(0.09, 0.09, 0.9, 10), STEEL, { at: [0.45, 0.1, 0.2], turn: [0, 0, Math.PI / 2] })
-      .add(cylinder(0.09, 0.09, 0.9, 10), STEEL, { at: [0.45, 0.1, -0.2], turn: [0, 0, Math.PI / 2] })
+    // The ground around the plots is sown with grass.
+    const lawnShape = new THREE.CylinderGeometry(0.93, 0.93, 0.01, 96).translate(0, -STREET_DEPTH - 0.006, 0);
+    this.lawn = new THREE.Mesh(paint(lawnShape, GRASS), material('lawn'));
+    this.lawn.receiveShadow = true;
+    this.deck.add(this.lawn);
+
+    // Anchors that slide outwards when the dome grows.
+    const anchor = new ModelKit()
+      .add(box(0.5, 0.2, 0.34), 'plaster', CONCRETE, { at: [0.06, 0.02, 0] })
+      .add(box(0.2, 0.2, 0.2), 'metal', STEEL_DARK, { at: [0, 0.2, 0] })
+      .add(cylinder(0.035, 0.035, 0.5, 12), 'metal', STEEL, { at: [0.36, 0.06, 0.09], turn: [0, 0, 1.25] })
+      .add(cylinder(0.035, 0.035, 0.5, 12), 'metal', STEEL, { at: [0.36, 0.06, -0.09], turn: [0, 0, 1.25] })
       .build();
     for (let i = 0; i < RIBS; i++) {
       const holder = new THREE.Group();
       holder.rotation.y = (i / RIBS) * Math.PI * 2;
-      const arm = foot.clone();
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), this.lamps);
-      lamp.position.set(0.2, 0.62, 0);
-      arm.add(lamp);
+      const arm = anchor.clone();
+      const signal = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), this.signals);
+      signal.position.set(0.16, 0.16, 0);
+      arm.add(signal);
       holder.add(arm);
       this.rim.add(holder);
     }
 
-    this.rim.scale.y = 0.8;
-
-    const plate = box(1.86, 0.1, 1.86).translate(0, -0.05, 0);
-    this.plots = new THREE.InstancedMesh(
-      plate,
-      new THREE.MeshToonMaterial({ gradientMap: solidMaterial.gradientMap }),
-      MAX_GRID * MAX_GRID,
-    );
+    this.plots = new THREE.InstancedMesh(plotGeometry(), material('plaster'), MAX_GRID * MAX_GRID);
     this.plots.receiveShadow = true;
     this.plots.count = 0;
     this.plots.frustumCulled = false;
@@ -91,8 +95,41 @@ export class Dome {
     this.grid = grid;
     this.setRadius(domeRadius(grid));
     this.layPlots(grid, grid, 1);
-    this.lamps.color.set(YELLOW);
+    this.signals.color.set(SIGNAL_ON);
     this.glass.uniforms['flash'].value = 0;
+    this.object.visible = this.rim.visible = this.shell.visible = this.lawn.visible = true;
+    this.lawn.scale.setScalar(1);
+    this.raise(1, 1);
+  }
+
+  /**
+   * The first time the dome goes up. Each step runs from 0 to 1: the deck spreads, plots rise one after another,
+   * ribs climb from the edge to the top, glass follows them until the dome is closed,
+   * and only then grass can grow.
+   */
+  assemble(grid: number, steps: { deck: number; plots: number; ribs: number; glass: number; lawn: number }): void {
+    this.growth = null;
+    this.grid = grid;
+    this.object.visible = steps.deck > 0;
+    const full = domeRadius(grid);
+    this.setRadius(full);
+    const reach = Math.max(0.05, steps.deck);
+    this.deck.scale.set((full + 0.35) * reach, 1, (full + 0.35) * reach);
+    for (const holder of this.rim.children) {
+      holder.children[0].position.x = full * reach;
+    }
+    this.layPlots(1, grid, steps.plots);
+    this.rim.visible = steps.deck > 0.3;
+    this.shell.visible = steps.ribs > 0;
+    this.lawn.visible = steps.lawn > 0;
+    this.lawn.scale.set(Math.max(0.01, steps.lawn), 1, Math.max(0.01, steps.lawn));
+    this.raise(steps.ribs, steps.glass);
+  }
+
+  /** How far up the ribs and the glass reach; 1 is closed. */
+  private raise(ribs: number, glass: number): void {
+    this.frame.uniforms['top'].value = ribs;
+    this.glass.uniforms['top'].value = glass;
   }
 
   grow(to: number, done: () => void): void {
@@ -113,7 +150,7 @@ export class Dome {
     const progress = (push + 1 - Math.pow(1 - part, 3)) / 3;
     this.setRadius(THREE.MathUtils.lerp(domeRadius(g.from), domeRadius(g.to), progress));
     this.layPlots(g.from, g.to, THREE.MathUtils.clamp((g.time - 2.2) / 2.3, 0, 1));
-    this.lamps.color.set(Math.floor(g.time * 5) % 2 ? ORANGE : YELLOW);
+    this.signals.color.set(Math.floor(g.time * 3) % 2 ? SIGNAL_OFF : SIGNAL_ON);
     this.glass.uniforms['flash'].value = THREE.MathUtils.clamp((g.time - 4.3) / 1.2, 0, 1);
 
     if (g.time >= GROWTH_TIME) {
@@ -124,7 +161,7 @@ export class Dome {
 
   private setRadius(radius: number): void {
     this.radius = radius;
-    this.shell.scale.set(radius, radius * 0.62, radius);
+    this.shell.scale.set(radius, radius * FLATTEN, radius);
     this.deck.scale.set(radius + 0.35, 1, radius + 0.35);
     for (const holder of this.rim.children) {
       holder.children[0].position.x = radius;
@@ -152,93 +189,121 @@ export class Dome {
         }
         matrix.makeTranslation(col * PLOT_SIZE, height, row * PLOT_SIZE);
         this.plots.setMatrixAt(count, matrix);
-        this.plots.setColorAt(count, (row + col) % 2 ? deckAlt : deckMain);
         count++;
       }
     }
     this.plots.count = count;
     this.plots.instanceMatrix.needsUpdate = true;
-    if (this.plots.instanceColor) {
-      this.plots.instanceColor.needsUpdate = true;
-    }
   }
 }
 
-const deckMain = new THREE.Color(DECK);
-const deckAlt = new THREE.Color(DECK_ALT);
+/** An empty plot: a kerb around levelled ground, with the streets that run past it. */
+function plotGeometry(): THREE.BufferGeometry {
+  const kit = new ModelKit();
+  const half = PLOT_SIZE / 2;
+  kit.add(box(PLOT_SIZE, 0.02, PLOT_SIZE), 'plaster', ASPHALT, { at: [0, -STREET_DEPTH - 0.01, 0] });
+  kit.add(box(1.66, STREET_DEPTH, 1.66), 'plaster', CONCRETE, { at: [0, -STREET_DEPTH / 2, 0] });
+  kit.add(box(1.5, 0.008, 1.5), 'plaster', 0x8d8678, { at: [0, 0, 0] });
+  // Half of each centre line; the neighbour brings the other half.
+  for (const along of [-0.6, -0.2, 0.2, 0.6]) {
+    for (const side of [-1, 1]) {
+      const line = { across: side * (half - 0.005), y: -STREET_DEPTH + 0.001 };
+      kit.add(box(0.2, 0.002, 0.01), 'plaster', WHITE_PAINT, { at: [along, line.y, line.across] });
+      kit.add(box(0.01, 0.002, 0.2), 'plaster', WHITE_PAINT, { at: [line.across, line.y, along] });
+    }
+  }
+  return (kit.build().children[0] as THREE.Mesh).geometry;
+}
 
+const SHELL_VERTEX = /* glsl */ `
+  varying vec3 vPos; varying vec3 vNormalView; varying vec3 vNormalWorld; varying vec3 vView; varying vec3 vViewWorld;
+  void main() {
+    vPos = position;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vNormalView = normalize(normalMatrix * normal);
+    vNormalWorld = normalize((vec4(vNormalView, 0.0) * viewMatrix).xyz);
+    vView = normalize(-mv.xyz);
+    vViewWorld = normalize(cameraPosition - (modelMatrix * vec4(position, 1.0)).xyz);
+    gl_Position = projectionMatrix * mv;
+  }`;
+
+/** Share of the way from the edge to the top, for a point on a dome of radius 1. */
+const CLIMB = /* glsl */ `float climb(float y) { return asin(clamp(y, 0.0, 1.0)) / 1.5708; }`;
+
+/** Clear glass: almost invisible face on, brighter towards the edge, with the Sun and the bright ground in it. */
 function glassMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    uniforms: { flash: { value: 0 } },
-    vertexShader: `varying vec3 vPos; varying vec3 vNormalView; varying vec3 vView;
+    uniforms: { flash: { value: 0 }, top: { value: 1 }, sun: { value: SUN_DIRECTION } },
+    vertexShader: SHELL_VERTEX,
+    fragmentShader: `uniform float flash; uniform float top; uniform vec3 sun;
+      varying vec3 vPos; varying vec3 vNormalView; varying vec3 vNormalWorld; varying vec3 vView; varying vec3 vViewWorld;
+      ${CLIMB}
       void main() {
-        vPos = position;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vNormalView = normalize(normalMatrix * normal);
-        vView = normalize(-mv.xyz);
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader: `uniform float flash; varying vec3 vPos; varying vec3 vNormalView; varying vec3 vView;
-      void main() {
-        float edge = 1.0 - abs(dot(normalize(vNormalView), normalize(vView)));
-        // A drawn dome: thin film in the middle, two clear bands towards the edge.
-        float alpha = 0.035 + 0.07 * step(0.55, edge) + 0.14 * step(0.76, edge) + 0.25 * step(0.9, edge);
-        vec3 color = vec3(0.56, 0.90, 0.97);
-        // Two slanted reflections on the side facing the Sun.
-        float slant = vPos.x * 0.8 - vPos.z * 0.6 + vPos.y * 0.25;
-        float streak = step(0.50, slant) * step(slant, 0.58) + step(0.62, slant) * step(slant, 0.645);
-        float lit = step(0.25, vPos.y) * step(vPos.y, 0.8) * step(0.0, dot(vNormalView, vView));
-        alpha += 0.11 * streak * lit;
-        float band = 1.0 - smoothstep(0.0, 0.09, abs(vPos.y - flash * 1.1));
-        alpha += band * 0.7 * step(0.001, flash) * step(flash, 0.999);
-        gl_FragColor = vec4(mix(color, vec3(1.0), band * 0.6), min(alpha, 0.85));
+        float height = climb(vPos.y);
+        if (height > top) discard;
+        vec3 view = normalize(vView);
+        float facing = dot(normalize(vNormalView), view);
+        float fresnel = 0.03 + 0.5 * pow(1.0 - abs(facing), 3.2);
+        vec3 normal = normalize(vNormalWorld) * sign(facing);
+        vec3 bounce = reflect(-normalize(vViewWorld), normal);
+        vec3 color = mix(vec3(0.62, 0.66, 0.70), vec3(0.34, 0.44, 0.56), smoothstep(-0.1, 0.5, bounce.y));
+        float glare = pow(max(dot(bounce, sun), 0.0), 700.0) * 0.5 + 0.07 * pow(max(dot(bounce, sun), 0.0), 24.0);
+        float alpha = fresnel + glare;
+        color = mix(color, vec3(1.0, 0.97, 0.9), clamp(glare * 1.6, 0.0, 1.0));
+        float seam = 1.0 - smoothstep(0.0, 0.03, abs(height - top));
+        seam *= step(top, 0.999);
+        float band = (1.0 - smoothstep(0.0, 0.06, abs(vPos.y - flash * 1.1))) * step(0.001, flash) * step(flash, 0.999);
+        float glow = max(seam, band);
+        gl_FragColor = vec4(mix(color, vec3(1.0, 0.86, 0.66), glow), min(alpha + glow * 0.5, 0.95));
       }`,
   });
 }
 
-/** Arches and hoops on a dome of radius 1. */
+/** Steel arches and hoops on a dome of radius 1. */
 function frameGeometry(): THREE.BufferGeometry {
-  const thickness = 0.007;
+  const thickness = 0.0042;
   const parts: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < RIBS / 2; i++) {
-    parts.push(new THREE.TorusGeometry(1, thickness, 6, 64, Math.PI).rotateY((i / (RIBS / 2)) * Math.PI));
-  }
-  for (const y of [0.42, 0.78]) {
+  const crown = 0.1;
+  for (let i = 0; i < RIBS; i++) {
     parts.push(
-      ring(Math.sqrt(1 - y * y), thickness, 96)
-        .rotateX(Math.PI / 2)
-        .translate(0, y, 0),
+      new THREE.TorusGeometry(1, thickness, 6, 40, Math.PI / 2 - crown)
+        .rotateY((i / RIBS) * Math.PI * 2)
+        .toNonIndexed(),
     );
   }
-  parts.push(
-    ring(1, thickness * 2.2, 96)
-      .rotateX(Math.PI / 2)
-      .translate(0, 0.01, 0),
-  );
+  for (const share of [0.2, 0.4, 0.6, 0.8, 1 - (crown * 2) / Math.PI]) {
+    const angle = (share * Math.PI) / 2;
+    parts.push(hoop(Math.cos(angle), thickness * 0.8, Math.sin(angle)));
+  }
+  parts.push(hoop(1, thickness * 2.4, 0.012));
   return mergeGeometries(parts);
 }
 
+const hoop = (radius: number, thickness: number, y: number) =>
+  ring(radius, thickness, 128)
+    .rotateX(Math.PI / 2)
+    .translate(0, y, 0)
+    .toNonIndexed();
+
 /** The frame fades on the near side, so it never hides the buildings. */
 function frameMaterial(): THREE.ShaderMaterial {
-  const color = new THREE.Color(SUIT);
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { color: { value: color } },
-    vertexShader: `varying float vFacing; varying float vY;
+    uniforms: { top: { value: 1 }, sun: { value: SUN_DIRECTION } },
+    vertexShader: SHELL_VERTEX,
+    fragmentShader: `uniform float top; uniform vec3 sun;
+      varying vec3 vPos; varying vec3 vNormalView; varying vec3 vNormalWorld; varying vec3 vView; varying vec3 vViewWorld;
+      ${CLIMB}
       void main() {
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vFacing = dot(normalize(normalMatrix * normalize(position)), normalize(-mv.xyz));
-        vY = position.y;
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader: `uniform vec3 color; varying float vFacing; varying float vY;
-      void main() {
-        float near = smoothstep(0.05, 0.4, vFacing) * smoothstep(0.02, 0.12, vY);
-        gl_FragColor = vec4(color, mix(0.95, 0.3, near));
+        if (climb(vPos.y) > top) discard;
+        float light = 0.3 + 0.62 * max(dot(normalize(vNormalWorld), sun), 0.0);
+        float facing = dot(normalize(vPos), normalize(vViewWorld));
+        float near = smoothstep(0.05, 0.4, facing) * smoothstep(0.02, 0.12, vPos.y);
+        gl_FragColor = vec4(vec3(0.94, 0.96, 1.0) * light, mix(1.0, 0.42, near));
       }`,
   });
 }

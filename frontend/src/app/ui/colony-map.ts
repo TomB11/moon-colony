@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { GameStore } from '../game/game-store';
@@ -107,7 +108,7 @@ export class ColonyMap {
 
     effect(() => {
       const colony = this.store.colony();
-      if (colony) {
+      if (colony && !this.store.landing()) {
         const powered = colony.stats.electricity.balance >= 0;
         this.scene()?.showColony(colony.buildings, colony.colonists, colony.grid, powered);
       }
@@ -115,9 +116,21 @@ export class ColonyMap {
     effect(() => {
       const colony = this.store.colony();
       const blueprint = this.store.blueprint();
-      const plot = this.pointedPlot() ?? (blueprint ? null : this.store.selectedPlot());
+      const landing = this.store.landing();
+      const plot = landing ? null : (this.pointedPlot() ?? (blueprint ? null : this.store.selectedPlot()));
       const allowed = !!colony && !!blueprint && !!plot && colony.money >= blueprint.cost && !buildingAt(colony, plot);
       this.scene()?.showCursor(plot, blueprint?.id ?? null, allowed);
+    });
+    effect(() => {
+      const scene = this.scene();
+      if (!this.store.landing()) {
+        return;
+      }
+      if (this.broken() || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        this.store.landingShown();
+      } else {
+        scene?.land(untracked(this.store.colony)!.grid, () => this.store.landingShown());
+      }
     });
     effect(() => {
       if (this.store.expanding() && this.broken()) {
@@ -129,7 +142,7 @@ export class ColonyMap {
   }
 
   private use(plot: Plot): void {
-    if (!this.store.expanding()) {
+    if (!this.store.expanding() && !this.store.landing()) {
       void this.store.usePlot(plot);
     }
   }
