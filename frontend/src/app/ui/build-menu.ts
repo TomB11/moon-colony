@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject } from '@angular/core';
 import { GameStore } from '../game/game-store';
 import { BuildingType } from '../game/model';
 import { Texts } from '../game/texts';
@@ -9,6 +9,7 @@ import { Portraits } from './portraits';
 @Component({
   selector: 'mc-build-menu',
   imports: [Icon],
+  host: { '(wheel)': 'scroll($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="row" role="group" [attr.aria-label]="texts.get('buildMenu')">
@@ -35,6 +36,13 @@ export class BuildMenu {
   protected readonly store = inject(GameStore);
   protected readonly texts = inject(Texts);
   protected readonly portraits = inject(Portraits);
+
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  /** The row has no scroll bar, so an ordinary wheel moves it sideways. */
+  protected scroll(event: WheelEvent): void {
+    this.element.scrollLeft += event.deltaY;
+  }
 
   /** Buildings of one category stand together, in the order in which the categories first appear. */
   protected readonly types = computed<BuildingType[]>(() => {

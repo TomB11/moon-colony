@@ -70,9 +70,9 @@ function addShaft(kit: ModelKit, { width, depth, from, floors, columns, frame, a
     }
     for (let floor = 0; floor < floors; floor++) {
       for (let column = 0; column < count; column++) {
-        if ((floor * 5 + column * 3 + Math.round(wall.facing * 4) + floors) % 7 < 3) {
+        if ((floor * 7 + column * 4 + Math.round(wall.facing * 4) + floors) % 11 < 3) {
           const along = (column - (count - 1) / 2) * step;
-          kit.add(box(step - 0.02, FLOOR - 0.04, 0.006), 'lamp', 0xb98e58, place(along, (floor + 0.5) * FLOOR, 0.002));
+          kit.add(box(step - 0.05, FLOOR - 0.09, 0.006), 'lamp', 0x8a6a42, place(along, (floor + 0.5) * FLOOR, 0.002));
         }
       }
     }

@@ -30,7 +30,7 @@ import { Icon } from './icon';
           <p class="advice">{{ advice() }}</p>
         } @else {
           <h2>{{ texts.get('expandedTitle', { n: colony.grid }) }}</h2>
-          <p>{{ texts.get('expandedText') }}</p>
+          <p>{{ texts.get(hallLevel() < 3 ? 'expandedText' : 'expandedDone') }}</p>
         }
       </section>
     }
@@ -89,6 +89,10 @@ import { Icon } from './icon';
 export class ExpansionCard {
   protected readonly store = inject(GameStore);
   protected readonly texts = inject(Texts);
+
+  protected readonly hallLevel = computed(
+    () => this.store.colony()?.buildings.find((b) => b.type === CITY_HALL)?.level ?? 1,
+  );
 
   protected readonly needs = computed(() => {
     const colony = this.store.colony();

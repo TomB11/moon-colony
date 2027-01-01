@@ -1,8 +1,12 @@
 # Moon Colony
 
 A browser city-building game about the first town on the Moon.
-This version covers the 5 × 5 colony with its eight starting buildings, up to the first dome expansion to 7 × 7.
-Every building can be upgraded to level 3 on its own plot.
+This version goes from a 5 × 5 dome with its first buildings, through offices and the school at 7 × 7, to 9 × 9, where
+buildings can reach level 3.
+
+- Earth sends money only for missions, one after another. Mines, shops, restaurants and offices earn the rest.
+- Homes ask for a shop, a park and a restaurant on the four plots right beside them, and have their own morale.
+- Shops, restaurants, parks and offices have 1 to 5 stars, which decide what they earn and whether they can grow.
 
 - `frontend/` – Angular 21, with the 3D colony drawn in Three.js
 - `backend/` – Java 21 and Spring Boot; holds the game rules and saves every change
@@ -38,22 +42,24 @@ The tables are created on the first start. Keep the string out of the repository
 | Every number in the game | `backend/src/main/resources/balance.json` |
 | Which buildings and dome sizes this version offers | `moon.release` in `backend/src/main/resources/application.yaml` |
 | Rules: a day, building, upgrading, demolishing, expanding | `backend/src/main/java/com/mooncolony/rules/ColonyRules.java` |
-| Building models | `frontend/src/app/scene/building-models.ts` |
+| Morale of homes, stars and income | `backend/src/main/java/com/mooncolony/rules/Town.java` |
+| Missions and their rewards | `missions` in `balance.json`, `backend/src/main/java/com/mooncolony/rules/Missions.java` |
+| Building models | `frontend/src/app/scene/building-models.ts`, `frontend/src/app/scene/office-models.ts` |
 | City Hall and its rocket | `frontend/src/app/scene/city-hall.ts` |
 | Opening scene: landing, unfolding, closing the dome | `frontend/src/app/scene/landing.ts` |
 | Materials and their textures | `frontend/src/app/scene/kit.ts`, `frontend/src/app/scene/textures.ts` |
 | Dome and its expansion | `frontend/src/app/scene/dome.ts` |
 | Texts in Slovak and English | `frontend/src/app/game/texts.ts` |
 
-Neighbours, colonists' needs, placement bans and upgrade conditions are data in `balance.json` too. The server tells the
+What homes ask for, stars, placement bans and upgrade conditions are data in `balance.json` too. The server tells the
 browser what a building would do on each plot (`GET /api/colonies/{id}/plots/{type}`).
 
 The browser holds no rules. It asks the server for each new day and shows the answer, so the game waits if the server
 cannot be reached. A colony belongs to the browser that started it, because there are no player accounts yet.
 
 The backend tests replay games recorded from the balance simulator. After changing a number in `balance.json`, check the
-balance with `python3 balance/simulate.py backend/src/main/resources/balance.json` and record the games again with
-`python3 balance/record_trace.py`.
+balance with `python3 balance/simulate.py` and record the games again with `python3 balance/record_trace.py`. On Windows
+the command is `python`. Every simulated player should reach 7 × 7 and no game should get stuck.
 
 ## Pictures
 

@@ -112,6 +112,10 @@ const TEXTS = {
     'Je to najväčšia kupola tejto verzie. Vylepši City Hall na úroveň 3 a odomkneš najvyššie budovy.',
     'This is the largest dome of this version. Upgrade City Hall to level 3 to unlock the tallest buildings.',
   ],
+  expandedDone: [
+    'Je to najväčšia kupola tejto verzie a všetky budovy môžu rásť až na úroveň 3.',
+    'This is the largest dome of this version, and every building can grow to level 3.',
+  ],
   adviceShortagePower: [
     'Chýba elektrina. Postav solárnu elektráreň.',
     'You are short of electricity. Build a solar plant.',
