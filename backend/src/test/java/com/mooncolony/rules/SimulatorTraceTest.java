@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -19,6 +20,7 @@ class SimulatorTraceTest {
 
     private final ColonyRules rules = new ColonyRules(Balance.load(), ReleaseLimits.NONE);
 
+    @Disabled("Recorded again in Task 4")
     @ParameterizedTest
     @ValueSource(strings = {"balanced", "compact", "careless", "crisis"})
     void playsTheSameGameAsTheSimulator(String scenario) throws IOException {

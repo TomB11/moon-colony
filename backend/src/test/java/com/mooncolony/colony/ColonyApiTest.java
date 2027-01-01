@@ -62,10 +62,13 @@ class ColonyApiTest {
         mvc.perform(get(colony)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.day").value(1))
                 .andExpect(jsonPath("$.money").value(1000 - 100 - 125 + 22.5))
-                .andExpect(jsonPath("$.colonists").value(6))
+                .andExpect(jsonPath("$.colonists").value(5))
                 .andExpect(jsonPath("$.buildings", hasSize(2)))
                 .andExpect(jsonPath("$.stats.electricity.balance").value(8))
-                .andExpect(jsonPath("$.stats.income").value(23))
+                .andExpect(jsonPath("$.stats.income").value(22.5))
+                .andExpect(jsonPath("$.buildings[1].home.morale").value(40))
+                .andExpect(jsonPath("$.buildings[1].home.missing[0]").value("shop"))
+                .andExpect(jsonPath("$.stats.homes.total").value(1))
                 .andExpect(jsonPath("$.stats.expansion.ready").value(false));
     }
 
@@ -73,7 +76,6 @@ class ColonyApiTest {
     void savesAnUpgradeAndADoubleClickBuysOnlyOne() throws Exception {
         send(post(colony + "/buildings/0/0/upgrade"), "{\"fromLevel\":1}").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("UPGRADE_CONDITIONS"));
-        send(post(colony + "/buildings"), "{\"type\":\"shop\",\"row\":1,\"col\":1}").andExpect(status().isOk());
         set("colonists = 15, money = 1000");
         mvc.perform(get(colony)).andExpect(jsonPath("$.buildings[0].upgrade.conditions[0].met").value(true));
         for (int i = 0; i < 2; i++) {
@@ -97,7 +99,7 @@ class ColonyApiTest {
                 .andExpect(jsonPath("$.code").value("EXPANSION_NOT_READY"));
 
         int col = -2;
-        for (String type : new String[] {"solar_plant", "water_pump", "shop", "park"}) {
+        for (String type : new String[] {"solar_plant", "water_pump", "housing_module", "shop"}) {
             send(post(colony + "/buildings"), "{\"type\":\"%s\",\"row\":1,\"col\":%d}".formatted(type, col++))
                     .andExpect(status().isOk());
         }
@@ -106,6 +108,7 @@ class ColonyApiTest {
         mvc.perform(post(colony + "/expansion")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.grid").value(7))
                 .andExpect(jsonPath("$.money").value(100))
+                .andExpect(jsonPath("$.buildings[4].stars.count").value(3))
                 .andExpect(jsonPath("$.stats.expansion").doesNotExist());
     }
 

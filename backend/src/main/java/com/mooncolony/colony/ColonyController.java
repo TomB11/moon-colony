@@ -14,6 +14,8 @@ import com.mooncolony.rules.Effect;
 import com.mooncolony.rules.Previews.PlotPreview;
 import com.mooncolony.rules.Previews.UpgradePreview;
 import com.mooncolony.rules.RuleViolation;
+import com.mooncolony.rules.Town.HomeMood;
+import com.mooncolony.rules.Town.Stars;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -36,8 +38,11 @@ class ColonyController {
     record ColonyView(UUID id, int day, double money, int colonists, int grid, int daysWithoutShortage,
                       List<BuildingView> buildings, ColonyStats stats) {}
 
-    /** {@code upgrade} is null at the top level. */
-    record BuildingView(String type, int row, int col, int level, Effect gives, UpgradePreview upgrade) {}
+    /**
+     * {@code upgrade} is null at the top level, {@code home} when it is not a home and {@code stars} when it has none.
+     */
+    record BuildingView(String type, int row, int col, int level, Effect gives, UpgradePreview upgrade,
+                        HomeMood home, Stars stars) {}
 
     record NextDay(int fromDay) {}
 
@@ -124,6 +129,6 @@ class ColonyController {
 
     private BuildingView view(Colony c, PlacedBuilding b) {
         return new BuildingView(b.type(), b.row(), b.col(), b.level(), rules.contribution(c, b),
-                rules.previewUpgrade(c, b));
+                rules.previewUpgrade(c, b), rules.mood(c, b), rules.stars(c, b));
     }
 }

@@ -22,9 +22,9 @@ public record Balance(
         double demolishRefund,
         int basicNeedsDays,
         Upgrades upgrades,
-        Needs needs,
+        Homes homes,
+        Stars stars,
         Neighbours neighbours,
-        Expectations expectations,
         List<PlacementBan> placementBans,
         UpgradeConditions upgradeConditions,
         List<Expansion> expansions,
@@ -49,41 +49,46 @@ public record Balance(
     /** {@code multiplier} holds, for each level, how many times the level 1 figures count. */
     public record Upgrades(int maxLevel, List<Double> multiplier) {}
 
-    /** {@code startsAt} holds, for each need, the number of colonists at which they begin to ask for it. */
-    public record Needs(int maxMoraleLoss, Map<String, Integer> startsAt) {}
+    /**
+     * What the morale of a home is made of. A home asks for as many of {@code wants} as its level. {@code parkMorale}
+     * goes by the stars of the park and {@code schoolMorale} by the level of the school.
+     */
+    public record Homes(double base, List<String> wants, double serviceMorale, List<Double> parkMorale,
+                        double missingMorale, double industryMorale, List<Double> schoolMorale) {}
 
-    /** What buildings do to the eight plots around them. */
-    public record Neighbours(double homeBesideServiceOrLeisureMorale, double homeBesideIndustryMorale,
-                             double industryIncomeBonusPerIndustryNeighbour, double industryIncomeBonusMax,
+    /** {@code earningFactor} holds what part of its income a building earns with 1 star, 2 stars and so on. */
+    public record Stars(int start, int max, int maxFromHomes, int perIndustry, List<Double> earningFactor,
+                        Map<String, StarRule> rules) {}
+
+    /** Each group of {@code companions} adds one star when any building of it stands beside. */
+    public record StarRule(boolean homes, List<List<String>> companions) {}
+
+    /** What mines do to the eight plots around them. */
+    public record Neighbours(double industryIncomeBonusPerIndustryNeighbour, double industryIncomeBonusMax,
                              double solarElectricityLossBesideIndustryPerLevel) {}
-
-    /** A bigger colony is harder to please. */
-    public record Expectations(int startsAbove, int colonistsPerMoralePoint) {}
 
     /** Two kinds of building that may not touch. Each side is a building id or {@code category:} and a category. */
     public record PlacementBan(String building, String notBeside) {
 
         public boolean separates(BuildingType a, BuildingType b) {
-            return matches(building, a) && matches(notBeside, b) || matches(building, b) && matches(notBeside, a);
-        }
-
-        private static boolean matches(String rule, BuildingType type) {
-            return rule.equals(type.id()) || rule.equals("category:" + type.category());
+            return a.matches(building) && b.matches(notBeside) || b.matches(building) && a.matches(notBeside);
         }
     }
 
-    /** For each kind of building, what the colony needs before a level. The keys are the levels. */
+    /**
+     * For each kind of building, what is needed before a level. The keys are the levels. {@code stars} goes before the
+     * category for every building that has stars.
+     */
     public record UpgradeConditions(Map<Integer, UpgradeCondition> cityHall, Map<Integer, UpgradeCondition> housing,
-                                    Map<Integer, UpgradeCondition> services, Map<Integer, UpgradeCondition> leisure,
+                                    Map<Integer, UpgradeCondition> services, Map<Integer, UpgradeCondition> stars,
                                     Map<Integer, UpgradeCondition> industry,
                                     Map<Integer, UpgradeCondition> utilities) {
 
-        public UpgradeCondition of(BuildingType type, int level) {
-            var levels = switch (type.category()) {
+        public UpgradeCondition of(BuildingType type, boolean hasStars, int level) {
+            var levels = hasStars ? stars : switch (type.category()) {
                 case "control" -> cityHall;
                 case "housing" -> housing;
                 case "services" -> services;
-                case "leisure" -> leisure;
                 case "industry" -> industry;
                 case "utilities" -> utilities;
                 default -> throw new IllegalArgumentException(type.category());
@@ -92,22 +97,25 @@ public record Balance(
         }
     }
 
-    /** Fields are null when they do not matter. {@code besideAny} and {@code besideAll} hold categories. */
-    public record UpgradeCondition(Integer colonists, Double morale, Integer grid, List<String> besideAny,
-                                   List<String> besideAll, String hasBuilding) {}
-
-    /** How many colonists a building serves with one of their needs. */
-    public record Serves(String need, int colonists) {}
+    /** Fields are null when they do not matter. {@code homeMorale} and {@code stars} are of the building itself. */
+    public record UpgradeCondition(Integer colonists, Double morale, Integer grid, Double homeMorale, Integer stars,
+                                   String hasBuilding) {}
 
     public record Expansion(int from, int to, int colonists, double morale, double cost) {}
 
     /**
      * Figures at level 1. Electricity and water are positive when produced and negative when used. {@code upgradeCosts}
-     * are the prices of level 2, level 3 and so on. {@code requiresBuilding} and {@code serves} may be null.
+     * are the prices of level 2, level 3 and so on. {@code requiresBuilding} may be null.
      */
     public record BuildingType(String id, String nameEn, String nameSk, String category, int unlock, double cost,
-                               double income, double electricity, double water, double morale, int housing,
-                               List<Double> upgradeCosts, String requiresBuilding, Serves serves) {}
+                               double income, double electricity, double water, int housing,
+                               List<Double> upgradeCosts, String requiresBuilding) {
+
+        /** {@code rule} is a building id, or {@code category:} and a category. */
+        public boolean matches(String rule) {
+            return rule.equals(id) || rule.equals("category:" + category);
+        }
+    }
 
     public static Balance load() {
         var mapper = JsonMapper.builder()

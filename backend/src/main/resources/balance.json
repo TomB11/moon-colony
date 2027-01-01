@@ -82,14 +82,12 @@
    "income": 0,
    "electricity": 10,
    "water": 10,
-   "morale": 0,
    "housing": 5,
    "upgrade_costs": [
     500,
     800
    ],
-   "requires_building": null,
-   "serves": null
+   "requires_building": null
   },
   {
    "id": "solar_plant",
@@ -101,14 +99,12 @@
    "income": 0,
    "electricity": 15,
    "water": 0,
-   "morale": 0,
    "housing": 0,
    "upgrade_costs": [
     230,
     300
    ],
-   "requires_building": null,
-   "serves": null
+   "requires_building": null
   },
   {
    "id": "nuclear_plant",
@@ -120,14 +116,12 @@
    "income": 0,
    "electricity": 100,
    "water": -5,
-   "morale": 0,
    "housing": 0,
    "upgrade_costs": [
     1350,
     1800
    ],
-   "requires_building": "water_recycler",
-   "serves": null
+   "requires_building": "water_recycler"
   },
   {
    "id": "water_pump",
@@ -139,14 +133,12 @@
    "income": 0,
    "electricity": -3,
    "water": 15,
-   "morale": 0,
    "housing": 0,
    "upgrade_costs": [
     230,
     300
    ],
-   "requires_building": null,
-   "serves": null
+   "requires_building": null
   },
   {
    "id": "water_recycler",
@@ -158,14 +150,12 @@
    "income": 0,
    "electricity": -10,
    "water": 50,
-   "morale": 0,
    "housing": 0,
    "upgrade_costs": [
     680,
     900
    ],
-   "requires_building": "water_pump",
-   "serves": null
+   "requires_building": "water_pump"
   },
   {
    "id": "housing_module",
@@ -177,14 +167,12 @@
    "income": 0,
    "electricity": -2,
    "water": 0,
-   "morale": 0,
    "housing": 4,
    "upgrade_costs": [
     150,
     200
    ],
-   "requires_building": null,
-   "serves": null
+   "requires_building": null
   },
   {
    "id": "apartment_block",
@@ -196,14 +184,12 @@
    "income": 0,
    "electricity": -5,
    "water": 0,
-   "morale": 0,
    "housing": 12,
    "upgrade_costs": [
     420,
     560
    ],
-   "requires_building": "housing_module",
-   "serves": null
+   "requires_building": "housing_module"
   },
   {
    "id": "premium_residence",
@@ -215,14 +201,12 @@
    "income": 0,
    "electricity": -5,
    "water": -2,
-   "morale": 3,
    "housing": 8,
    "upgrade_costs": [
     750,
     1000
    ],
-   "requires_building": "apartment_block",
-   "serves": null
+   "requires_building": "apartment_block"
   },
   {
    "id": "shop",
@@ -231,20 +215,15 @@
    "category": "services",
    "unlock": 5,
    "cost": 250,
-   "income": 0,
+   "income": 10,
    "electricity": -2,
    "water": 0,
-   "morale": 3,
    "housing": 0,
    "upgrade_costs": [
     380,
     500
    ],
-   "requires_building": null,
-   "serves": {
-    "need": "food_shopping",
-    "colonists": 20
-   }
+   "requires_building": null
   },
   {
    "id": "mall",
@@ -256,17 +235,12 @@
    "income": 0,
    "electricity": -10,
    "water": -3,
-   "morale": 11,
    "housing": 0,
    "upgrade_costs": [
     1650,
     2200
    ],
-   "requires_building": "shop",
-   "serves": {
-    "need": "food_shopping",
-    "colonists": 130
-   }
+   "requires_building": "shop"
   },
   {
    "id": "restaurant",
@@ -275,20 +249,15 @@
    "category": "services",
    "unlock": 5,
    "cost": 350,
-   "income": 0,
+   "income": 15,
    "electricity": -3,
    "water": -2,
-   "morale": 4,
    "housing": 0,
    "upgrade_costs": [
     530,
     700
    ],
-   "requires_building": null,
-   "serves": {
-    "need": "food_shopping",
-    "colonists": 25
-   }
+   "requires_building": null
   },
   {
    "id": "hospital",
@@ -300,17 +269,12 @@
    "income": 0,
    "electricity": -6,
    "water": -4,
-   "morale": 8,
    "housing": 0,
    "upgrade_costs": [
     1130,
     1500
    ],
-   "requires_building": null,
-   "serves": {
-    "need": "health",
-    "colonists": 100
-   }
+   "requires_building": null
   },
   {
    "id": "school",
@@ -322,17 +286,12 @@
    "income": 0,
    "electricity": -4,
    "water": -2,
-   "morale": 6,
    "housing": 0,
    "upgrade_costs": [
     750,
     1000
    ],
-   "requires_building": null,
-   "serves": {
-    "need": "education",
-    "colonists": 80
-   }
+   "requires_building": null
   },
   {
    "id": "park",
@@ -344,17 +303,12 @@
    "income": 0,
    "electricity": -1,
    "water": -3,
-   "morale": 2,
    "housing": 0,
    "upgrade_costs": [
     230,
     300
    ],
-   "requires_building": null,
-   "serves": {
-    "need": "leisure",
-    "colonists": 20
-   }
+   "requires_building": null
   },
   {
    "id": "botanical_garden",
@@ -366,17 +320,12 @@
    "income": 0,
    "electricity": -3,
    "water": -8,
-   "morale": 6,
    "housing": 0,
    "upgrade_costs": [
     830,
     1100
    ],
-   "requires_building": "park",
-   "serves": {
-    "need": "leisure",
-    "colonists": 60
-   }
+   "requires_building": "park"
   },
   {
    "id": "sports_centre",
@@ -388,17 +337,12 @@
    "income": 0,
    "electricity": -6,
    "water": -3,
-   "morale": 8,
    "housing": 0,
    "upgrade_costs": [
     1130,
     1500
    ],
-   "requires_building": "park",
-   "serves": {
-    "need": "leisure",
-    "colonists": 90
-   }
+   "requires_building": "park"
   },
   {
    "id": "entertainment_centre",
@@ -410,17 +354,12 @@
    "income": 0,
    "electricity": -14,
    "water": -3,
-   "morale": 14,
    "housing": 0,
    "upgrade_costs": [
     2250,
     3000
    ],
-   "requires_building": "restaurant",
-   "serves": {
-    "need": "leisure",
-    "colonists": 200
-   }
+   "requires_building": "restaurant"
   },
   {
    "id": "regolith_mine",
@@ -432,14 +371,12 @@
    "income": 20,
    "electricity": -4,
    "water": 0,
-   "morale": -3,
    "housing": 0,
    "upgrade_costs": [
     380,
     500
    ],
-   "requires_building": null,
-   "serves": null
+   "requires_building": null
   },
   {
    "id": "helium3_mine",
@@ -451,14 +388,12 @@
    "income": 150,
    "electricity": -18,
    "water": 0,
-   "morale": -10,
    "housing": 0,
    "upgrade_costs": [
     3300,
     4400
    ],
-   "requires_building": "metal_mine",
-   "serves": null
+   "requires_building": "metal_mine"
   },
   {
    "id": "metal_mine",
@@ -470,14 +405,12 @@
    "income": 60,
    "electricity": -10,
    "water": 0,
-   "morale": -6,
    "housing": 0,
    "upgrade_costs": [
     1200,
     1600
    ],
-   "requires_building": "regolith_mine",
-   "serves": null
+   "requires_building": "regolith_mine"
   },
   {
    "id": "factory",
@@ -489,14 +422,12 @@
    "income": 280,
    "electricity": -30,
    "water": -10,
-   "morale": -15,
    "housing": 0,
    "upgrade_costs": [
     6750,
     9000
    ],
-   "requires_building": "metal_mine",
-   "serves": null
+   "requires_building": "metal_mine"
   }
  ],
  "version": 3,
@@ -508,30 +439,13 @@
    2,
    3
   ],
-  "note": "Multiplier applies to income, electricity, water, morale and housing, both gains and costs. Still one plot. Refund is a share of all money spent on the building."
- },
- "needs": {
-  "note": "Each need starts at a colonist count. Morale loss = max_morale_loss x share of colonists not served, rounded up. serves.colonists is multiplied by level.",
-  "max_morale_loss": 10,
-  "starts_at": {
-   "food_shopping": 10,
-   "leisure": 20,
-   "health": 40,
-   "education": 60
-  }
+  "note": "Multiplier applies to income, electricity, water and housing, both gains and costs. Still one plot. Refund is a share of all money spent on the building."
  },
  "neighbours": {
-  "note": "Neighbours are the 8 plots around a building. Effects on morale count once per home and do not grow with level.",
-  "home_beside_service_or_leisure_morale": 1,
-  "home_beside_industry_morale": -2,
+  "note": "Mines work on the 8 plots around them.",
   "industry_income_bonus_per_industry_neighbour": 0.1,
   "industry_income_bonus_max": 0.3,
   "solar_electricity_loss_beside_industry_per_level": 5
- },
- "expectations": {
-  "note": "Morale loss as the colony grows, rounded down.",
-  "starts_above": 20,
-  "colonists_per_morale_point": 4
  },
  "placement_bans": [
   {
@@ -562,27 +476,13 @@
   },
   "housing": {
    "2": {
-    "beside_any": [
-     "services",
-     "leisure"
-    ]
+    "home_morale": 60
    },
    "3": {
-    "beside_all": [
-     "services",
-     "leisure"
-    ]
+    "home_morale": 80
    }
   },
   "services": {
-   "2": {
-    "colonists": 20
-   },
-   "3": {
-    "colonists": 80
-   }
-  },
-  "leisure": {
    "2": {
     "colonists": 20
    },
@@ -602,6 +502,81 @@
    "2": {},
    "3": {
     "has_building": "school"
+   }
+  },
+  "stars": {
+   "2": {
+    "stars": 3
+   },
+   "3": {
+    "stars": 4
+   }
+  }
+ },
+ "homes": {
+  "note": "Morale of one home. A home of level N asks for the first N of wants on the four plots beside it. Park morale goes by its stars, school morale by its level. Industry counts once, on all eight plots.",
+  "base": 50,
+  "wants": [
+   "shop",
+   "park",
+   "restaurant"
+  ],
+  "service_morale": 15,
+  "park_morale": [
+   9,
+   12,
+   15,
+   18,
+   21
+  ],
+  "missing_morale": -10,
+  "industry_morale": -15,
+  "school_morale": [
+   5,
+   10,
+   15
+  ]
+ },
+ "stars": {
+  "note": "Homes and companions count on the four plots beside, industry on all eight. Each group of companions adds one star.",
+  "start": 2,
+  "max": 5,
+  "max_from_homes": 2,
+  "per_industry": -1,
+  "earning_factor": [
+   0.5,
+   0.75,
+   1,
+   1.25,
+   1.5
+  ],
+  "rules": {
+   "shop": {
+    "homes": true,
+    "companions": [
+     [
+      "restaurant",
+      "park"
+     ]
+    ]
+   },
+   "restaurant": {
+    "homes": true,
+    "companions": [
+     [
+      "park",
+      "category:offices"
+     ]
+    ]
+   },
+   "park": {
+    "homes": true,
+    "companions": [
+     [
+      "shop",
+      "restaurant"
+     ]
+    ]
    }
   }
  }
