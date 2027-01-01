@@ -112,11 +112,11 @@ Majú ich obchod, reštaurácia, park a kancelárie. Každá začína na 2 a vý
 
 | Hviezdičky | Zárobok | Vylepšenie |
 |---|---|---|
-| 1 | 50 % | 150 |
-| 2 | 75 % | 200 |
-| 3 | 100 % | 200 |
-| 4 | 125 % | 200 |
-| 5 | 150 % | 200 |
+| 1 | 50 % | nie |
+| 2 | 75 % | nie |
+| 3 | 100 % | na úroveň 2 |
+| 4 | 125 % | na úroveň 3 |
+| 5 | 150 % | na úroveň 3 |
 
 - Hviezdičky určujú zárobok aj možnosť vylepšenia. [T]
 - Základný zárobok je 6 za deň v obchode, 10 v reštaurácii a 12 v bani na regolit, vynásobený úrovňou. Park nezarába.
