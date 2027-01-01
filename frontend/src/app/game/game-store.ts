@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { ColonyApi } from './colony-api';
-import { BuildingType, Colony, Game, PlacedBuilding, Plot, buildingAt } from './model';
+import { BuildingType, Colony, Game, PlacedBuilding, Plot, PlotPreview, buildingAt, samePlot } from './model';
 
 const STORAGE_KEY = 'moon-colony.colony-id';
 
@@ -28,6 +28,20 @@ export class GameStore {
   /** The building chosen in the menu, waiting for a plot. */
   readonly blueprint = signal<BuildingType | null>(null);
   readonly selectedPlot = signal<Plot | null>(null);
+  /** The plot under the mouse, the keyboard or the last touch. */
+  readonly pointedPlot = signal<Plot | null>(null, { equal: samePlot });
+
+  private readonly previews = signal<{ type: string; plots: PlotPreview[] } | null>(null);
+
+  /** What the chosen building would do on each plot; empty until the server has answered. */
+  readonly plotPreviews = computed<PlotPreview[]>(() => {
+    const previews = this.previews();
+    return previews && previews.type === this.blueprint()?.id ? previews.plots : [];
+  });
+  readonly pointedPreview = computed<PlotPreview | null>(() => {
+    const plot = this.pointedPlot();
+    return (plot && this.plotPreviews().find((p) => samePlot(p, plot))) ?? null;
+  });
 
   readonly selectedBuilding = computed<PlacedBuilding | null>(() => {
     const colony = this.colony();
@@ -38,6 +52,16 @@ export class GameStore {
   private queue: Promise<unknown> = Promise.resolve();
   private clock?: ReturnType<typeof setTimeout>;
   private refusalTimer?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    effect(() => {
+      const colony = this.colony();
+      const blueprint = this.blueprint();
+      if (colony && blueprint) {
+        void this.loadPreviews(colony, blueprint.id);
+      }
+    });
+  }
 
   type(id: string): BuildingType | undefined {
     return this.game()?.buildings.find((b) => b.id === id);
@@ -154,6 +178,20 @@ export class GameStore {
   private async nextDay(): Promise<void> {
     await this.change((id, colony) => this.api.advanceDay(id, colony.day));
     this.scheduleDay();
+  }
+
+  private async loadPreviews(colony: Colony, type: string): Promise<void> {
+    try {
+      const plots = await this.api.plots(colony.id, type);
+      if (this.colony() === colony) {
+        this.previews.set({ type, plots });
+      }
+    } catch (error) {
+      // The next day tells the player when the server is lost.
+      if (!(error instanceof HttpErrorResponse)) {
+        throw error;
+      }
+    }
   }
 
   private change(action: (id: string, colony: Colony) => Promise<Colony>): Promise<void> {

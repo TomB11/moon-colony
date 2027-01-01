@@ -45,6 +45,9 @@ The tables are created on the first start. Keep the string out of the repository
 | Dome and its expansion | `frontend/src/app/scene/dome.ts` |
 | Texts in Slovak and English | `frontend/src/app/game/texts.ts` |
 
+Neighbours, colonists' needs, placement bans and upgrade conditions are data in `balance.json` too. The server tells the
+browser what a building would do on each plot (`GET /api/colonies/{id}/plots/{type}`).
+
 The browser holds no rules. It asks the server for each new day and shows the answer, so the game waits if the server
 cannot be reached. A colony belongs to the browser that started it, because there are no player accounts yet.
 

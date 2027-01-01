@@ -6,11 +6,12 @@ import { BuildingCard } from './ui/building-card';
 import { ColonyMap } from './ui/colony-map';
 import { ExpansionCard } from './ui/expansion-card';
 import { Hud } from './ui/hud';
+import { NeedsCard } from './ui/needs-card';
 import { StartMenu } from './ui/start-menu';
 
 @Component({
   selector: 'mc-root',
-  imports: [BuildMenu, BuildingCard, ColonyMap, ExpansionCard, Hud, StartMenu],
+  imports: [BuildMenu, BuildingCard, ColonyMap, ExpansionCard, Hud, NeedsCard, StartMenu],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown.escape)': 'escape()',
@@ -30,6 +31,7 @@ import { StartMenu } from './ui/start-menu';
       <mc-hud />
       <aside>
         <mc-expansion-card />
+        <mc-needs-card />
       </aside>
       <aside class="right">
         <mc-building-card />
@@ -73,12 +75,16 @@ import { StartMenu } from './ui/start-menu';
       pointer-events: auto;
     }
     aside {
+      --top: 112px;
       position: absolute;
-      top: 112px;
+      top: var(--top);
       left: 16px;
+      /* Long cards scroll instead of sliding under the building menu. */
+      max-height: calc(100vh - var(--top) - 154px);
+      overflow-y: auto;
     }
     aside.right {
-      top: 100px;
+      --top: 100px;
       right: 16px;
       left: auto;
     }
@@ -100,18 +106,18 @@ import { StartMenu } from './ui/start-menu';
     @media (max-width: 1300px) {
       aside,
       aside.right {
-        top: 150px;
+        --top: 150px;
       }
     }
     @media (max-width: 760px) {
       aside,
       aside.right {
-        top: 196px;
+        --top: 196px;
         right: 8px;
         left: 8px;
       }
       /* One card at a time: the goal steps aside while a building is being looked at. */
-      :host:has(mc-building-card section) mc-expansion-card {
+      :host:has(mc-building-card section) aside:not(.right) {
         display: none;
       }
       .notice {

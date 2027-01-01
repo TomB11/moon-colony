@@ -10,6 +10,9 @@ import com.mooncolony.rules.Colony;
 import com.mooncolony.rules.Colony.PlacedBuilding;
 import com.mooncolony.rules.ColonyRules;
 import com.mooncolony.rules.ColonyStats;
+import com.mooncolony.rules.Effect;
+import com.mooncolony.rules.Previews.PlotPreview;
+import com.mooncolony.rules.Previews.UpgradePreview;
 import com.mooncolony.rules.RuleViolation;
 
 import org.springframework.http.HttpStatus;
@@ -28,11 +31,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api")
 class ColonyController {
 
-    record GameView(double secondsPerDay, List<Integer> speeds, double demolishRefund, double waterPerColonist,
-                    List<Double> levelMultipliers, List<BuildingType> buildings) {}
+    record GameView(double secondsPerDay, List<Integer> speeds, double demolishRefund, List<BuildingType> buildings) {}
 
     record ColonyView(UUID id, int day, double money, int colonists, int grid, int daysWithoutShortage,
-                      List<PlacedBuilding> buildings, ColonyStats stats) {}
+                      List<BuildingView> buildings, ColonyStats stats) {}
+
+    /** {@code upgrade} is null at the top level. */
+    record BuildingView(String type, int row, int col, int level, Effect gives, UpgradePreview upgrade) {}
 
     record NextDay(int fromDay) {}
 
@@ -53,7 +58,7 @@ class ColonyController {
     @GetMapping("/game")
     GameView game() {
         return new GameView(balance.time().secondsPerDay(), balance.time().speeds(), balance.demolishRefund(),
-                balance.waterPerColonist(), balance.upgrades().multiplier(), rules.availableBuildings());
+                rules.availableBuildings());
     }
 
     @PostMapping("/colonies")
@@ -83,6 +88,11 @@ class ColonyController {
         return view(colonies.upgrade(id, row, col, request.fromLevel()));
     }
 
+    @GetMapping("/colonies/{id}/plots/{type}")
+    List<PlotPreview> plots(@PathVariable UUID id, @PathVariable String type) {
+        return rules.previewPlots(colonies.get(id), type);
+    }
+
     @DeleteMapping("/colonies/{id}/buildings/{row}/{col}")
     ColonyView demolish(@PathVariable UUID id, @PathVariable int row, @PathVariable int col) {
         return view(colonies.demolish(id, row, col));
@@ -109,6 +119,11 @@ class ColonyController {
 
     private ColonyView view(Colony c) {
         return new ColonyView(c.id(), c.day(), c.money(), c.colonists(), c.grid(), c.daysWithoutShortage(),
-                c.buildings(), rules.stats(c));
+                c.buildings().stream().map(b -> view(c, b)).toList(), rules.stats(c));
+    }
+
+    private BuildingView view(Colony c, PlacedBuilding b) {
+        return new BuildingView(b.type(), b.row(), b.col(), b.level(), rules.contribution(c, b),
+                rules.previewUpgrade(c, b));
     }
 }

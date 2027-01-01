@@ -14,6 +14,7 @@ const SHAPES = {
   electricity: { fill: 'none', d: 'M13.5 2.5L4.5 13.5h6l-1.5 8 10-11.5h-6.5z' },
   water: { fill: 'none', d: 'M12 2.5c4 5 6.5 8 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10.5 8 7.5 12 2.5z' },
   morale: { fill: 'none', d: 'M12 20.5C5.5 16 2.5 12.5 2.5 8.5a5 5 0 0 1 9.5-2 5 5 0 0 1 9.5 2c0 4-3 7.5-9.5 12z' },
+  needs: { fill: 'none', d: 'M4 10h16M5.5 10l1 9.5h11l1-9.5M8.5 10l2-6M15.5 10l-2-6' },
   pause: { fill: 'currentColor', d: 'M6.5 5h3.5v14H6.5zM14 5h3.5v14H14z' },
   check: { fill: 'none', d: 'M4.5 12.5l5 5L19.5 7' },
   missing: { fill: 'none', d: 'M12 4.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z' },

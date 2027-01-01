@@ -6,8 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
-
-import com.mooncolony.rules.Colony.PlacedBuilding;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -15,10 +14,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 /** Replays games recorded from the balance simulator, so the game plays by the numbers that were balanced. */
 class SimulatorTraceTest {
 
+    /** {@code +shop@1:-2} builds, {@code *1:-2} upgrades and {@code -1:-2} demolishes; {@code ^} expands. */
+    private static final Pattern ACTION = Pattern.compile("([+*-])(?:(\\w+)@)?(-?\\d+):(-?\\d+)");
+
     private final ColonyRules rules = new ColonyRules(Balance.load(), ReleaseLimits.NONE);
 
     @ParameterizedTest
-    @ValueSource(strings = {"balanced", "crisis", "compact"})
+    @ValueSource(strings = {"balanced", "compact", "careless", "crisis"})
     void playsTheSameGameAsTheSimulator(String scenario) throws IOException {
         var colony = rules.newColony(UUID.randomUUID());
         int days = 0;
@@ -45,33 +47,18 @@ class SimulatorTraceTest {
         if (action.isEmpty()) {
             return colony;
         }
-        String type = action.substring(1);
-        return switch (action.charAt(0)) {
-            case '+' -> buildAnywhere(colony, type);
-            case '-' -> {
-                var b = colony.buildings().stream().filter(p -> p.type().equals(type)).findFirst().orElseThrow();
-                yield rules.demolish(colony, b.row(), b.col());
-            }
-            case '*' -> {
-                var b = colony.buildings().get(Integer.parseInt(type));
-                yield rules.upgrade(colony, b.row(), b.col());
-            }
-            default -> rules.expand(colony);
-        };
-    }
-
-    private Colony buildAnywhere(Colony colony, String type) {
-        int reach = colony.grid() / 2;
-        for (int row = -reach; row <= reach; row++) {
-            for (int col = -reach; col <= reach; col++) {
-                int r = row;
-                int c = col;
-                if (colony.buildings().stream().noneMatch((PlacedBuilding b) -> b.isAt(r, c))) {
-                    return rules.build(colony, type, r, c);
-                }
-            }
+        if (action.equals("^")) {
+            return rules.expand(colony);
         }
-        throw new AssertionError("no free plot");
+        var parts = ACTION.matcher(action);
+        assertThat(parts.matches()).as(action).isTrue();
+        int row = Integer.parseInt(parts.group(3));
+        int col = Integer.parseInt(parts.group(4));
+        return switch (action.charAt(0)) {
+            case '+' -> rules.build(colony, parts.group(2), row, col);
+            case '-' -> rules.demolish(colony, row, col);
+            default -> rules.upgrade(colony, row, col);
+        };
     }
 
     private static double num(String s) {
