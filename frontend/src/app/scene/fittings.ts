@@ -10,6 +10,30 @@ export const PANE = 0x28343d;
 /** Height of one storey. */
 export const STOREY = 0.3;
 
+type Spot = { at: [number, number, number]; turn: [number, number, number] };
+
+/** Places things on a wall: along it, up, and out from it. Facing 0 looks to +z, a quarter turn to +x. */
+export function onWall(
+  [x, y, z]: [number, number, number],
+  facing: number,
+): (along: number, up: number, out: number) => Spot {
+  const [sin, cos] = [Math.sin(facing), Math.cos(facing)];
+  return (along, up, out) => ({
+    at: [x + along * cos + out * sin, y + up, z - along * sin + out * cos],
+    turn: [0, facing, 0],
+  });
+}
+
+/** The four walls of a house: which way each faces, where its middle is and how long it is. */
+export function wallsOf(w: number, d: number, [x, z]: [number, number]) {
+  return [
+    { facing: 0, x, z: z + d / 2, length: w },
+    { facing: PI / 2, x: x + w / 2, z, length: d },
+    { facing: PI, x, z: z - d / 2, length: w },
+    { facing: -PI / 2, x: x - w / 2, z, length: d },
+  ];
+}
+
 interface WindowRow {
   /** Middle of the wall at ground level. */
   at: [x: number, y: number, z: number];
@@ -29,11 +53,7 @@ interface WindowRow {
 export function addWindows(kit: ModelKit, row: WindowRow): void {
   const { at, facing = 0, width, floors, columns, size = [0.1, 0.15], frame = WHITE_PAINT } = row;
   const [w, h] = size;
-  const [sin, cos] = [Math.sin(facing), Math.cos(facing)];
-  const place = (x: number, y: number, out: number) => ({
-    at: [at[0] + x * cos + out * sin, at[1] + y, at[2] - x * sin + out * cos] as [number, number, number],
-    turn: [0, facing, 0] as [number, number, number],
-  });
+  const place = onWall(at, facing);
   for (let floor = 0; floor < floors; floor++) {
     for (let column = 0; column < columns; column++) {
       if (row.skip?.(floor, column)) {
@@ -170,6 +190,23 @@ export function addLevelSign(kit: ModelKit, level: number): void {
   const turn: [number, number, number] = [0, PI / 4, 0];
   kit.add(box(0.11, 0.1 + level * 0.085, 0.035), 'metal', BLACK, { at: [0.74, (0.1 + level * 0.085) / 2, 0.74], turn });
   for (let i = 0; i < level; i++) {
-    kit.add(box(0.07, 0.05, 0.012), 'lamp', LAMPLIGHT, { at: [0.753, 0.09 + i * 0.085, 0.753], turn });
+    kit.add(box(0.07, 0.05, 0.05), 'lamp', LAMPLIGHT, { at: [0.74, 0.09 + i * 0.085, 0.74], turn });
+  }
+}
+
+/** A plain door with a small lamp above it. */
+export function addDoor(kit: ModelKit, place: ReturnType<typeof onWall>, along: number, color: number): void {
+  kit.add(box(0.17, 0.25, 0.014), 'paint', WHITE_PAINT, place(along, 0.145, 0.004));
+  kit.add(box(0.13, 0.22, 0.02), 'wood', color, place(along, 0.13, 0.006));
+  kit.add(box(0.05, 0.02, 0.03), 'lamp', LAMPLIGHT, place(along, 0.29, 0.012));
+}
+
+/** Two bins, as behind any kitchen or shop. */
+export function addBins(kit: ModelKit, x: number, z: number, turn = 0): void {
+  for (const [i, color] of [0x3f5a45, 0x3c4c60].entries()) {
+    const at = (i - 0.5) * 0.12;
+    const [dx, dz] = [at * Math.cos(turn), -at * Math.sin(turn)];
+    kit.add(box(0.09, 0.11, 0.08), 'paint', color, { at: [x + dx, 0.08, z + dz], turn: [0, turn, 0] });
+    kit.add(box(0.1, 0.014, 0.09), 'paint', BLACK, { at: [x + dx, 0.142, z + dz], turn: [0, turn, 0] });
   }
 }

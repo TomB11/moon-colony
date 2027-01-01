@@ -4,6 +4,8 @@ import {
   PANE,
   STOREY,
   addBench,
+  addBins,
+  addDoor,
   addFlatRoof,
   addHedge,
   addLampPost,
@@ -13,6 +15,8 @@ import {
   addRoofUnit,
   addTree,
   addWindows,
+  onWall,
+  wallsOf,
 } from './fittings';
 import { ModelKit, ball, bar, box, cylinder, gable, material, paint, ring } from './kit';
 import {
@@ -82,12 +86,18 @@ function solarPlant(level: number): BuildingModel {
   const row = (width: number, depth: number) => {
     const panels = new ModelKit();
     const columns = Math.round(width / 0.24);
-    panels.add(box(width, 0.016, depth), 'metal', STEEL, { at: [0, 0, 0] });
+    panels.add(box(width, 0.016, depth), 'metal', STEEL);
+    // The underside: pale back sheets, rails and a junction box on each panel.
+    for (const z of [-0.3, 0.3]) {
+      panels.add(box(width, 0.02, 0.02), 'metal', STEEL, { at: [0, -0.03, z * depth] });
+    }
     for (let i = 0; i < columns; i++) {
       const x = ((i + 0.5) / columns - 0.5) * width;
       for (const side of [-1, 1]) {
         const z = (side * depth) / 4;
         panels.add(box(width / columns - 0.016, 0.006, depth / 2 - 0.016), 'solar', 0x14233f, { at: [x, 0.01, z] });
+        panels.add(box(width / columns - 0.02, 0.004, depth / 2 - 0.02), 'paint', 0xd5d8d8, { at: [x, -0.009, z] });
+        panels.add(box(0.04, 0.012, 0.03), 'paint', BLACK, { at: [x, -0.016, z + side * depth * 0.1] });
         for (const line of [-1, 0, 1]) {
           panels.add(box(0.003, 0.002, depth / 2 - 0.016), 'metal', 0x7d8894, {
             at: [x + (line * width) / columns / 4, 0.0135, z],
@@ -129,7 +139,7 @@ function solarPlant(level: number): BuildingModel {
     const panels = row(0.96, 0.66);
     panels.rotation.x = 0.7;
     panels.position.y = 0.04;
-    head.add(panels);
+    head.add(panels, new ModelKit().add(box(0.5, 0.05, 0.05), 'metal', STEEL_DARK, { at: [0, -0.01, 0] }).build());
     head.position.set(x, height, z);
     trackers.push(head);
   }
@@ -146,7 +156,9 @@ function waterPump(level: number): BuildingModel {
   kit.add(box(0.76, 0.05, 0.66), 'plaster', CONCRETE, { at: [house.x, 0.045, house.z] });
   kit.add(gable(0.7, 0.2, 0.62), 'brick', BRICK, { at: [house.x, 0.44, house.z] });
   kit.add(gable(0.82, 0.235, 0.76), 'roof', SLATE, { at: [house.x, 0.455, house.z] });
-  addWindows(kit, { at: [house.x + 0.36, 0.06, house.z], facing: PI / 2, width: 0.56, floors: 1, columns: 3 });
+  for (const { facing, x, z, length } of wallsOf(0.72, 0.62, [house.x, house.z]).slice(1)) {
+    addWindows(kit, { at: [x, 0.06, z], facing, width: length - 0.06, floors: 1, columns: 3 });
+  }
   addWindows(kit, {
     at: [house.x, 0.06, house.z + 0.31],
     width: 0.66,
@@ -215,9 +227,11 @@ function waterPump(level: number): BuildingModel {
 function housingModule(level: number): BuildingModel {
   const kit = new ModelKit();
   addPaving(kit);
-  kit.add(box(1.58, 0.02, 0.36), 'grass', GRASS, { at: [0, 0.018, 0.6] });
+  for (const z of [-0.68, 0.6]) {
+    kit.add(box(1.58, 0.02, z < 0 ? 0.22 : 0.36), 'grass', GRASS, { at: [0, 0.018, z] });
+  }
   if (level === 1) {
-    const house = (x: number, color: number, door: number) => {
+    const house = (x: number, color: number, door: number, outer: number) => {
       const [w, d, h] = [0.7, 0.86, STOREY * 2 + 0.03];
       const z = -0.12;
       kit.add(box(w, h, d), 'plaster', color, { at: [x, h / 2 + 0.02, z] });
@@ -237,13 +251,39 @@ function housingModule(level: number): BuildingModel {
         columns: 3,
         skip: (floor, column) => floor === 0 && column === 1,
       });
-      addWindows(kit, { at: [x + w / 2, 0.03, z], facing: PI / 2, width: d - 0.1, floors: 2, columns: 3 });
+      addWindows(kit, {
+        at: [x + (outer * w) / 2, 0.03, z],
+        facing: (outer * PI) / 2,
+        width: d - 0.1,
+        floors: 2,
+        columns: 3,
+      });
+      // A window in the gable, and a garden door at the back.
+      const gableWall = onWall([x + (outer * w) / 2, 0, z], (outer * PI) / 2);
+      kit.add(cylinder(0.055, 0.055, 0.014, 20), 'paint', WHITE_PAINT, {
+        ...gableWall(0, h + 0.12, 0.003),
+        turn: [0, 0, PI / 2],
+      });
+      kit.add(cylinder(0.042, 0.042, 0.02, 20), 'glass', PANE, {
+        ...gableWall(0, h + 0.12, 0.004),
+        turn: [0, 0, PI / 2],
+      });
+      addWindows(kit, {
+        at: [x, 0.03, z - d / 2],
+        facing: PI,
+        width: w - 0.06,
+        floors: 2,
+        columns: 3,
+        skip: (floor, column) => floor === 0 && column === 1,
+      });
+      addDoor(kit, onWall([x, 0.01, z - d / 2], PI), 0, door);
+      kit.add(box(0.3, 0.014, 0.18), 'wood', WOOD, { at: [x, 0.03, z - d / 2 - 0.11] });
       kit.add(box(0.13, 0.22, 0.02), 'wood', door, { at: [x, 0.13, z + d / 2 + 0.006] });
       kit.add(box(0.22, 0.02, 0.12), 'roof', TILES, { at: [x, 0.27, z + d / 2 + 0.05], turn: [0.25, 0, 0] });
       kit.add(box(0.12, 0.012, 0.46), 'plaster', CONCRETE, { at: [x, 0.026, 0.56] });
     };
-    house(-0.39, PLASTER, GREEN);
-    house(0.39, 0xc99e7c, BLUE);
+    house(-0.36, PLASTER, GREEN, -1);
+    house(0.36, 0xc99e7c, BLUE, 1);
   } else {
     const floors = level === 2 ? 4 : 6;
     const [w, d, z] = [1.36, 0.82, -0.18];
@@ -252,24 +292,31 @@ function housingModule(level: number): BuildingModel {
     kit.add(box(w + 0.01, STOREY, d + 0.01), 'brick', BRICK, { at: [0, STOREY / 2 + 0.02, z] });
     kit.add(box(0.3, h + 0.14, d + 0.03), 'brick', BRICK, { at: [0, (h + 0.14) / 2 + 0.02, z] });
     for (const side of [-1, 1]) {
-      addWindows(kit, {
-        at: [side * 0.41, 0.03, z + d / 2],
-        width: 0.52,
-        floors,
-        columns: 2,
-        size: [0.14, 0.17],
-        balconies: true,
-      });
+      for (const facing of [0, PI]) {
+        addWindows(kit, {
+          at: [side * 0.41, 0.03, z + (facing ? -d : d) / 2],
+          facing,
+          width: 0.52,
+          floors,
+          columns: 2,
+          size: [0.14, 0.17],
+          balconies: true,
+        });
+      }
       addWindows(kit, { at: [(side * w) / 2, 0.03, z], facing: (side * PI) / 2, width: d - 0.1, floors, columns: 3 });
     }
-    addWindows(kit, {
-      at: [0, 0.03, z + d / 2 + 0.015],
-      width: 0.2,
-      floors,
-      columns: 1,
-      size: [0.12, 0.2],
-      skip: (floor) => floor === 0,
-    });
+    for (const facing of [0, PI]) {
+      addWindows(kit, {
+        at: [0, 0.03, z + (facing ? -1 : 1) * (d / 2 + 0.015)],
+        facing,
+        width: 0.2,
+        floors,
+        columns: 1,
+        size: [0.12, 0.2],
+        skip: (floor) => floor === 0,
+      });
+    }
+    addDoor(kit, onWall([0, 0.01, z - d / 2 - 0.015], PI), 0, GREEN);
     kit.add(box(0.2, 0.24, 0.02), 'lamp', 0xc99c62, { at: [0, 0.14, z + d / 2 + 0.018] });
     kit.add(box(0.4, 0.025, 0.2), 'metal', STEEL_DARK, { at: [0, 0.3, z + d / 2 + 0.1] });
     addFlatRoof(kit, w, d, h + 0.02, [0, z], CONCRETE);
@@ -281,6 +328,8 @@ function housingModule(level: number): BuildingModel {
   addTree(kit, level === 1 ? 0.02 : 0.7, 0.62, 0.4, 7);
   addHedge(kit, -0.36, 0.76, 0.5);
   addHedge(kit, 0.4, 0.76, 0.5);
+  addHedge(kit, -0.45, -0.76, 0.6);
+  addHedge(kit, 0.45, -0.76, 0.6);
   return { object: kit.build() };
 }
 
@@ -288,7 +337,7 @@ function housingModule(level: number): BuildingModel {
 function shop(level: number): BuildingModel {
   const kit = new ModelKit();
   addPaving(kit);
-  const [w, d, z] = [1.4, 1.02, -0.22];
+  const [w, d, z] = [1.4, 0.94, -0.18];
   const front = z + d / 2;
   const ground = 0.4;
   const upper = (level - 1) * STOREY;
@@ -311,10 +360,29 @@ function shop(level: number): BuildingModel {
   shopWindow(0.42, 0.42);
   kit.add(box(0.2, 0.28, 0.02), 'metal', BLACK, { at: [0.02, 0.16, front + 0.006] });
   kit.add(box(0.16, 0.25, 0.02), 'glass', PANE, { at: [0.02, 0.155, front + 0.011] });
-  for (const offset of [-0.28, 0.2]) {
-    kit.add(box(0.02, 0.25, 0.36), 'metal', BLACK, { at: [w / 2 + 0.006, 0.185, z + offset] });
-    kit.add(box(0.02, 0.21, 0.32), 'lamp', 0xb98e58, { at: [w / 2 + 0.01, 0.185, z + offset] });
+  const walls = wallsOf(w, d, [0, z]);
+  for (const { facing, x, z: middle } of [walls[1], walls[3]]) {
+    const place = onWall([x, 0, middle], facing);
+    for (const along of [-0.22, 0.22]) {
+      kit.add(box(0.36, 0.25, 0.02), 'metal', BLACK, place(along, 0.185, 0.006));
+      kit.add(box(0.32, 0.21, 0.02), 'lamp', 0xb98e58, place(along, 0.185, 0.01));
+      kit.add(box(0.012, 0.21, 0.024), 'metal', BLACK, place(along, 0.185, 0.01));
+      kit.add(box(0.4, 0.012, 0.1), 'plaster', GREEN, {
+        ...place(along, 0.335, 0.045),
+        turn: [0.4 * cos(facing), facing, 0],
+      });
+    }
   }
+  // Delivery entrance at the back: a roller door under a canopy, and a door for the staff.
+  const back = onWall([0, 0, z - d / 2], PI);
+  kit.add(box(0.44, 0.3, 0.02), 'metal', STEEL_DARK, back(0.3, 0.17, 0.004));
+  for (let i = 0; i < 9; i++) {
+    kit.add(box(0.4, 0.024, 0.02), 'paint', 0xaeb3b2, back(0.3, 0.035 + i * 0.031, 0.008));
+  }
+  kit.add(box(0.56, 0.02, 0.13), 'metal', STEEL_DARK, back(0.3, 0.35, 0.065));
+  addDoor(kit, back, -0.14, GREEN);
+  addWindows(kit, { at: [0.48, 0.02, z - d / 2], facing: PI, width: 0.3, floors: 1, columns: 2 });
+  addBins(kit, 0.5, z - d / 2 - 0.08);
   for (let i = 0; i < 14; i++) {
     kit.add(box(0.1, 0.012, 0.25), 'plaster', i % 2 ? WHITE_PAINT : GREEN, {
       at: [(i - 6.5) * 0.1, 0.345, front + 0.11],
@@ -322,12 +390,14 @@ function shop(level: number): BuildingModel {
     });
   }
   kit.add(box(w + 0.03, 0.03, d + 0.03), 'plaster', CONCRETE, { at: [0, ground + 0.02, z] });
-  for (const [facing, x, out, width, columns] of [
-    [0, 0, front, w, 6],
-    [PI / 2, w / 2, z, d, 4],
-    [-PI / 2, -w / 2, z, d, 4],
-  ]) {
-    addWindows(kit, { at: [x, ground + 0.03, out], facing, width: width - 0.08, floors: level - 1, columns });
+  for (const { facing, x, z: middle, length } of walls) {
+    addWindows(kit, {
+      at: [x, ground + 0.03, middle],
+      facing,
+      width: length - 0.08,
+      floors: level - 1,
+      columns: length > 1 ? 6 : 4,
+    });
   }
   addFlatRoof(kit, w, d, h + 0.02, [0, z], CONCRETE);
   addRoofUnit(kit, -0.4, h + 0.05, z - 0.2, 1.4);
@@ -341,7 +411,8 @@ function shop(level: number): BuildingModel {
   kit.add(box(0.34, 0.34, 0.05), 'paint', GREEN, { at: [sign.x, sign.y + 0.26, front - 0.06] });
   kit.add(box(0.17, 0.16, 0.06), 'lamp', LAMPLIGHT, { at: [sign.x, sign.y + 0.22, front - 0.06] });
   kit.add(new THREE.TorusGeometry(0.045, 0.01, 8, 16, PI), 'lamp', LAMPLIGHT, {
-    at: [sign.x, sign.y + 0.3, front - 0.04],
+    at: [sign.x, sign.y + 0.3, front - 0.06],
+    scale: [1, 1, 3.4],
   });
 
   // Crates of fruit and vegetables on the pavement.
@@ -365,27 +436,32 @@ function shop(level: number): BuildingModel {
 function restaurant(level: number): BuildingModel {
   const kit = new ModelKit();
   addPaving(kit, 0xa8957c);
-  const [w, d, x, z] = [1.2, 0.86, -0.16, -0.34];
+  const [w, d, x, z] = [1.2, 0.84, -0.14, -0.33];
   const front = z + d / 2;
   const h = level * 0.34 + 0.04;
   kit.add(box(w, h, d), 'plaster', 0xd9c7a6, { at: [x, h / 2 + 0.02, z] });
   kit.add(box(w + 0.02, 0.08, d + 0.02), 'stone', CONCRETE_DARK, { at: [x, 0.05, z] });
+  for (const { facing, x: wx, z: wz, length } of wallsOf(w, d, [x, z])) {
+    const place = onWall([wx, 0, wz], facing);
+    const columns = length > 1 ? 4 : 3;
+    for (let floor = 0; floor < level; floor++) {
+      const y = 0.2 + floor * 0.34;
+      for (let i = 0; i < columns; i++) {
+        const along = ((i + 0.5) / columns - 0.5) * (length - 0.08);
+        const door = floor === 0 && i === 1 && (facing === 0 || facing === PI);
+        kit.add(box(0.23, 0.25, 0.02), 'wood', 0x4f3626, place(along, y, 0.005));
+        kit.add(box(0.19, 0.21, 0.02), door ? 'wood' : 'lamp', door ? 0x6e3b2a : 0xb98a52, place(along, y, 0.01));
+        kit.add(box(0.01, 0.21, 0.02), 'wood', 0x4f3626, place(along, y, 0.013));
+      }
+    }
+  }
   for (let floor = 0; floor < level; floor++) {
-    const y = 0.2 + floor * 0.34;
-    for (let i = 0; i < 4; i++) {
-      const at = x + ((i + 0.5) / 4 - 0.5) * (w - 0.08);
-      const door = floor === 0 && i === 1;
-      kit.add(box(0.23, 0.25, 0.02), 'wood', 0x4f3626, { at: [at, y, front + 0.005] });
-      kit.add(box(0.19, 0.21, 0.02), door ? 'wood' : 'lamp', door ? 0x6e3b2a : 0xb98a52, { at: [at, y, front + 0.01] });
-      kit.add(box(0.01, 0.21, 0.02), 'wood', 0x4f3626, { at: [at, y, front + 0.013] });
-    }
-    for (let i = 0; i < 3; i++) {
-      const at = z + ((i + 0.5) / 3 - 0.5) * (d - 0.08);
-      kit.add(box(0.02, 0.25, 0.22), 'wood', 0x4f3626, { at: [x + w / 2 + 0.005, y, at] });
-      kit.add(box(0.02, 0.21, 0.18), 'lamp', 0xb98a52, { at: [x + w / 2 + 0.01, y, at] });
-    }
     kit.add(box(w + 0.03, 0.022, d + 0.03), 'plaster', WHITE_PAINT, { at: [x, 0.37 + floor * 0.34, z] });
   }
+  // Kitchen side: an extractor pipe up the wall and the bins.
+  const vent: [number, number] = [x - w / 2 - 0.035, z - d / 2 + 0.06];
+  kit.add(cylinder(0.022, 0.022, h, 12), 'metal', STEEL, { at: [vent[0], h / 2 + 0.06, vent[1]] });
+  addBins(kit, 0.62, -0.1, PI / 2);
   for (let i = 0; i < 4; i++) {
     kit.add(box(0.28, 0.012, 0.18), 'plaster', 0x7a2c26, {
       at: [x + ((i + 0.5) / 4 - 0.5) * (w - 0.08), 0.355, front + 0.08],
@@ -531,7 +607,13 @@ function regolithMine(level: number): BuildingModel {
   // Winding house.
   kit.add(box(0.46, 0.34, 0.4), 'brick', BRICK, { at: [0.5, 0.19, -0.56] });
   kit.add(gable(0.52, 0.13, 0.46), 'roof', SLATE, { at: [0.5, 0.36, -0.56] });
-  addWindows(kit, { at: [0.5, 0.01, -0.36], width: 0.42, floors: 1, columns: 2 });
+  for (const { facing, x, z, length } of wallsOf(0.46, 0.4, [0.5, -0.56])) {
+    const house = { at: [x, 0.01, z] as [number, number, number], facing };
+    addWindows(kit, { ...house, width: length - 0.03, floors: 1, columns: 2, skip: (_, i) => facing === 0 && i === 0 });
+    if (facing === 0) {
+      addDoor(kit, onWall(house.at, facing), -0.11, GREEN);
+    }
+  }
 
   // Conveyor up to the silo; more silos at higher levels.
   const start: [number, number, number] = [shaft.x + 0.18, 0.1, shaft.z + 0.2];

@@ -58,8 +58,8 @@ balance with `python3 balance/simulate.py backend/src/main/resources/balance.jso
 ## Pictures
 
 All models and textures are made in code, except the Earth (`frontend/public/earth.jpg`), a smaller copy of NASA's
-public domain [Blue Marble](https://visibleearth.nasa.gov/collection/1484/blue-marble). A new colony opens with the
-landing; players who ask their system for reduced motion go straight to the colony.
+public domain [Blue Marble](https://visibleearth.nasa.gov/collection/1484/blue-marble). The game opens with a menu,
+and a new game starts with the landing; players who ask their system for reduced motion go straight to the colony.
 
 ## Checks
 

@@ -7,10 +7,11 @@ import { ColonyMap } from './ui/colony-map';
 import { ExpansionCard } from './ui/expansion-card';
 import { Hud } from './ui/hud';
 import { NeedsCard } from './ui/needs-card';
+import { StartMenu } from './ui/start-menu';
 
 @Component({
   selector: 'mc-root',
-  imports: [BuildMenu, BuildingCard, ColonyMap, ExpansionCard, Hud, NeedsCard],
+  imports: [BuildMenu, BuildingCard, ColonyMap, ExpansionCard, Hud, NeedsCard, StartMenu],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown.escape)': 'escape()',
@@ -18,9 +19,12 @@ import { NeedsCard } from './ui/needs-card';
   },
   template: `
     <mc-colony-map />
-    @if (store.landing()) {
+    @if (!store.game()) {
+      <!-- The notice below says what is going on. -->
+    } @else if (store.menu()) {
+      <mc-start-menu />
+    } @else if (store.landing()) {
       <div class="opening">
-        <p class="name">Moon Colony</p>
         <button type="button" class="action caption" (click)="store.landingShown()">{{ texts.get('skip') }}</button>
       </div>
     } @else if (store.colony()) {
@@ -40,7 +44,7 @@ import { NeedsCard } from './ui/needs-card';
           <p>{{ texts.get('offline') }}</p>
           <button type="button" class="action main" (click)="store.reconnect()">{{ texts.get('retry') }}</button>
         </div>
-      } @else if (!store.colony()) {
+      } @else if (!store.game()) {
         <p class="caption">{{ texts.get('loading') }}</p>
       } @else if (store.refusal(); as code) {
         <p class="caption">{{ texts.refusal(code) }}</p>
@@ -50,7 +54,8 @@ import { NeedsCard } from './ui/needs-card';
   styles: `
     mc-hud,
     aside,
-    mc-build-menu {
+    mc-build-menu,
+    mc-start-menu {
       animation: appear 0.6s ease-out;
     }
     @keyframes appear {
@@ -62,27 +67,9 @@ import { NeedsCard } from './ui/needs-card';
       position: absolute;
       inset: auto 0 0;
       display: flex;
-      justify-content: space-between;
-      align-items: end;
+      justify-content: end;
       padding: 28px 32px;
       pointer-events: none;
-    }
-    .opening .name {
-      font-size: clamp(30px, 5vw, 54px);
-      font-weight: 600;
-      line-height: 1;
-      text-shadow: 0 2px 24px rgb(0 0 0 / 70%);
-      animation: title 7s ease-in-out both;
-    }
-    @keyframes title {
-      0%,
-      100% {
-        opacity: 0;
-      }
-      20%,
-      75% {
-        opacity: 1;
-      }
     }
     .opening button {
       pointer-events: auto;
