@@ -84,19 +84,22 @@ const TEXTS = {
 
 export type TextKey = keyof typeof TEXTS;
 
-const STORAGE_KEY = 'moon-colony.language';
+/** Holds a language only once the player has switched; without it the game is in English. */
+const STORAGE_KEY = 'moon-colony.chosen-language';
 
 @Injectable({ providedIn: 'root' })
 export class Texts {
-  readonly language = signal<Language>(localStorage.getItem(STORAGE_KEY) === 'en' ? 'en' : 'sk');
+  readonly language = signal<Language>(localStorage.getItem(STORAGE_KEY) === 'sk' ? 'sk' : 'en');
 
   private readonly numbers = computed(() => new Intl.NumberFormat(this.language(), { maximumFractionDigits: 0 }));
 
   constructor() {
-    effect(() => {
-      localStorage.setItem(STORAGE_KEY, this.language());
-      document.documentElement.lang = this.language();
-    });
+    effect(() => (document.documentElement.lang = this.language()));
+  }
+
+  switchLanguage(): void {
+    this.language.update((language) => (language === 'sk' ? 'en' : 'sk'));
+    localStorage.setItem(STORAGE_KEY, this.language());
   }
 
   get(key: TextKey, values: Record<string, string | number> = {}): string {

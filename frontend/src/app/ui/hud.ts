@@ -71,8 +71,4 @@ export class Hud {
     this.askingNew.set(false);
     void this.store.newColony();
   }
-
-  protected switchLanguage(): void {
-    this.texts.language.update((l) => (l === 'sk' ? 'en' : 'sk'));
-  }
 }
