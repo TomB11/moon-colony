@@ -1,4 +1,5 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
+import type { News } from './game-store';
 import { BuildingType } from './model';
 
 export type Language = 'sk' | 'en';
@@ -58,7 +59,10 @@ const TEXTS = {
   starsOf: ['{n} z 5 hviezdičiek', '{n} of 5 stars'],
   starsEarn: ['Zarába {n} % bežného príjmu', 'Earns {n}% of the usual income'],
   starsHomes: ['Domy hneď vedľa', 'Homes next door'],
-  starsCompanions: ['Obchod, park či reštaurácia vedľa', 'Shop, park or restaurant next door'],
+  besideShop: ['Reštaurácia alebo park vedľa', 'Restaurant or park next door'],
+  besideRestaurant: ['Park alebo kancelárie vedľa', 'Park or offices next door'],
+  besidePark: ['Obchod alebo reštaurácia vedľa', 'Shop or restaurant next door'],
+  besideOffice: ['Reštaurácia, park či obchod vedľa', 'Restaurant, park or shop next door'],
   neighboursTitle: ['Čo sa zmení v okolí', 'What changes around it'],
   moraleChange: ['{name}: morálka {from} → {to}', '{name}: morale {from} → {to}'],
   starsChange: ['{name}: {from} → {to} ★', '{name}: {from} → {to} ★'],
@@ -211,6 +215,14 @@ export class Texts {
   }
 
   /** What Earth asks for in a mission. */
+  news({ kind, missions, money }: News): string {
+    const n = this.number(money);
+    if (kind === 'emergency') {
+      return this.get('emergency', { n });
+    }
+    return missions > 1 ? this.get('missionsPaid', { n, missions }) : this.get('missionPaid', { n });
+  }
+
   mission(id: string): string {
     const key = `mission_${id}`;
     if (!(key in TEXTS)) {

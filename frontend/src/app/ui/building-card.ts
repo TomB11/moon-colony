@@ -30,6 +30,13 @@ const LEGEND: { kind: Verdict; key: TextKey }[] = [
 ];
 
 /** What a building does: before it is built, or when the player picks one that already stands. */
+/** Which neighbours give a star, as the rules of the stars in balance.json say. Offices share one text. */
+const BESIDE: Record<string, TextKey> = {
+  shop: 'besideShop',
+  restaurant: 'besideRestaurant',
+  park: 'besidePark',
+};
+
 @Component({
   selector: 'mc-building-card',
   imports: [Icon, Stars],
@@ -402,7 +409,7 @@ export class BuildingCard {
       ['partIndustry', home?.industry || stars?.industry],
       ['partShortage', home?.shortage],
       ['starsHomes', stars?.homes],
-      ['starsCompanions', stars?.companions],
+      [BESIDE[this.type()?.id ?? ''] ?? 'besideOffice', stars?.companions],
     ];
     return parts.flatMap(([key, amount]) =>
       amount ? [{ key, value: this.texts.signed(amount), good: amount > 0 }] : [],

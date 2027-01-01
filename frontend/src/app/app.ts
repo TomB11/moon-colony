@@ -41,6 +41,9 @@ import { StartMenu } from './ui/start-menu';
       <mc-build-menu />
     }
     <div class="notice" role="status">
+      @if (store.news(); as news) {
+        <p class="caption news">{{ texts.news(news) }}</p>
+      }
       @if (store.offline()) {
         <div class="caption">
           <p>{{ texts.get('offline') }}</p>
@@ -102,6 +105,13 @@ import { StartMenu } from './ui/start-menu';
       padding: 12px 18px;
       font-weight: 500;
     }
+    /* The mission card tells the news, unless it has stepped aside. */
+    .notice .news {
+      display: none;
+      margin-bottom: 8px;
+      background: var(--accent);
+      color: var(--ink);
+    }
     .notice .action {
       margin-top: 10px;
     }
@@ -121,6 +131,9 @@ import { StartMenu } from './ui/start-menu';
       /* One card at a time: the goal steps aside while a building is being looked at. */
       :host:has(mc-building-card section) aside:not(.right) {
         display: none;
+      }
+      :host:has(mc-building-card section) .notice .news {
+        display: block;
       }
       .notice {
         bottom: 170px;

@@ -38,8 +38,8 @@ const PROGRESS: Partial<Record<Progress['kind'], TextKey>> = {
           <h2>{{ texts.get('missionsDone') }}</h2>
         }
         <div role="status">
-          @if (news(); as news) {
-            <p class="news">{{ news }}</p>
+          @if (store.news(); as news) {
+            <p class="news">{{ texts.news(news) }}</p>
           }
         </div>
       </section>
@@ -150,18 +150,4 @@ export class MissionCard {
       return key ? [{ key, met: have >= need, text: this.texts.get(key, values) }] : [];
     }),
   );
-
-  protected readonly news = computed(() => {
-    const news = this.store.news();
-    if (!news) {
-      return null;
-    }
-    const n = this.texts.number(news.money);
-    if (news.kind === 'emergency') {
-      return this.texts.get('emergency', { n });
-    }
-    return news.missions > 1
-      ? this.texts.get('missionsPaid', { n, missions: news.missions })
-      : this.texts.get('missionPaid', { n });
-  });
 }
