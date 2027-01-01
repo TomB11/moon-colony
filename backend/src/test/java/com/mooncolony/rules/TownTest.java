@@ -153,7 +153,7 @@ class TownTest {
     private static Colony colony(double penalty, PlacedBuilding... more) {
         var buildings = new ArrayList<>(List.of(at("city_hall", 0, 0, 1)));
         buildings.addAll(List.of(more));
-        return new Colony(UUID.randomUUID(), 10, 0, 5, 7, penalty, 0, buildings);
+        return new Colony(UUID.randomUUID(), 10, 0, 5, 7, penalty, 0, 0, false, buildings);
     }
 
     private static PlacedBuilding at(String type, int row, int col, int level) {

@@ -61,11 +61,11 @@ class ColonyApiTest {
 
         mvc.perform(get(colony)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.day").value(1))
-                .andExpect(jsonPath("$.money").value(1000 - 100 - 125 + 22.5))
+                .andExpect(jsonPath("$.money").value(800 - 100 - 125))
                 .andExpect(jsonPath("$.colonists").value(5))
                 .andExpect(jsonPath("$.buildings", hasSize(2)))
                 .andExpect(jsonPath("$.stats.electricity.balance").value(8))
-                .andExpect(jsonPath("$.stats.income").value(22.5))
+                .andExpect(jsonPath("$.stats.income").value(0))
                 .andExpect(jsonPath("$.buildings[1].home.morale").value(40))
                 .andExpect(jsonPath("$.buildings[1].home.missing[0]").value("shop"))
                 .andExpect(jsonPath("$.stats.homes.total").value(1))
@@ -88,6 +88,49 @@ class ColonyApiTest {
     }
 
     @Test
+    void savesMissionsAndPaysOnlyOnce() throws Exception {
+        mvc.perform(get("/api/game")).andExpect(jsonPath("$.missions", hasSize(16)))
+                .andExpect(jsonPath("$.missions[0].reward").value(200));
+        mvc.perform(get(colony)).andExpect(jsonPath("$.mission.id").value("two_homes"));
+        for (int col = 1; col <= 2; col++) {
+            send(post(colony + "/buildings"), "{\"type\":\"housing_module\",\"row\":0,\"col\":%d}".formatted(col))
+                    .andExpect(status().isOk());
+        }
+        for (int i = 0; i < 2; i++) {
+            send(post(colony + "/days"), "{\"fromDay\":0}").andExpect(status().isOk());
+        }
+        mvc.perform(get(colony)).andExpect(jsonPath("$.day").value(1))
+                .andExpect(jsonPath("$.missionsDone").value(1))
+                .andExpect(jsonPath("$.money").value(800))
+                .andExpect(jsonPath("$.mission.number").value(2));
+    }
+
+    @Test
+    void anOldSavedTownIsPaidOnTheNextDay() throws Exception {
+        set("money = 5000");
+        String[][] town = {{"housing_module", "0", "1"}, {"shop", "0", "2"}, {"housing_module", "1", "0"},
+                {"solar_plant", "-1", "0"}, {"water_pump", "-1", "1"}, {"regolith_mine", "2", "-2"}};
+        for (var b : town) {
+            send(post(colony + "/buildings"),
+                    "{\"type\":\"%s\",\"row\":%s,\"col\":%s}".formatted((Object[]) b)).andExpect(status().isOk());
+        }
+        set("mission = 0, money = 0");
+        send(post(colony + "/days"), "{\"fromDay\":0}").andExpect(status().isOk());
+        mvc.perform(get(colony)).andExpect(jsonPath("$.missionsDone").value(4))
+                .andExpect(jsonPath("$.money").value(1050 + 30));
+    }
+
+    @Test
+    void savesTheEmergencyDelivery() throws Exception {
+        set("money = 10");
+        for (int day = 0; day < 2; day++) {
+            send(post(colony + "/days"), "{\"fromDay\":%d}".formatted(day)).andExpect(status().isOk());
+        }
+        mvc.perform(get(colony)).andExpect(jsonPath("$.emergencyUsed").value(true))
+                .andExpect(jsonPath("$.money").value(310));
+    }
+
+    @Test
     void repeatingARequestForTheSameDayDoesNotSkipTime() throws Exception {
         send(post(colony + "/days"), "{\"fromDay\":0}").andExpect(jsonPath("$.day").value(1));
         send(post(colony + "/days"), "{\"fromDay\":0}").andExpect(jsonPath("$.day").value(1));
@@ -99,6 +142,7 @@ class ColonyApiTest {
                 .andExpect(jsonPath("$.code").value("EXPANSION_NOT_READY"));
 
         int col = -2;
+        set("money = 2000");
         for (String type : new String[] {"solar_plant", "water_pump", "housing_module", "shop"}) {
             send(post(colony + "/buildings"), "{\"type\":\"%s\",\"row\":1,\"col\":%d}".formatted(type, col++))
                     .andExpect(status().isOk());

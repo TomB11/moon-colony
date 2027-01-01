@@ -1,7 +1,7 @@
 {
  "note": "First-pass values. All numbers are proposals except the expansion colonist and morale targets, which are the design file's own provisional figures.",
  "start": {
-  "money": 1000,
+  "money": 800,
   "morale_base": 60,
   "colonists": 5,
   "grid": 5
@@ -14,10 +14,6 @@
    2,
    4
   ]
- },
- "earth_support": {
-  "per_day": 20,
-  "per_colonist_per_day": 0.5
  },
  "water_per_colonist": 0.5,
  "arrivals": {
@@ -36,8 +32,8 @@
   "morale_per_day": -2,
   "morale_floor": -30,
   "recovery_per_day": 2,
-  "mining_income_factor": 0.5,
-  "arrivals_stop": true
+  "arrivals_stop": true,
+  "income_factor": 0.5
  },
  "demolish_refund": 0.5,
  "basic_needs_days": 5,
@@ -579,5 +575,104 @@
     ]
    }
   }
- }
+ },
+ "emergency": {
+  "note": "Sent once, when a colony earns nothing and has less than this.",
+  "money_below": 250,
+  "amount": 300
+ },
+ "missions": [
+  {
+   "id": "two_homes",
+   "reward": 200,
+   "has": {
+    "housing_module": 2
+   }
+  },
+  {
+   "id": "power_and_water",
+   "reward": 250,
+   "has": {
+    "solar_plant": 1,
+    "water_pump": 1
+   }
+  },
+  {
+   "id": "happy_home",
+   "reward": 300,
+   "home_level": 1
+  },
+  {
+   "id": "first_mine",
+   "reward": 300,
+   "has": {
+    "regolith_mine": 1
+   }
+  },
+  {
+   "id": "ten_colonists",
+   "reward": 300,
+   "colonists": 10
+  },
+  {
+   "id": "city_hall_2",
+   "reward": 500,
+   "city_hall": 2
+  },
+  {
+   "id": "happy_home_2",
+   "reward": 500,
+   "home_level": 2
+  },
+  {
+   "id": "four_stars",
+   "reward": 600,
+   "stars": 4
+  },
+  {
+   "id": "growing_town",
+   "reward": 1000,
+   "colonists": 20,
+   "morale": 65
+  },
+  {
+   "id": "dome_7",
+   "reward": 1500,
+   "grid": 7
+  },
+  {
+   "id": "first_office",
+   "reward": 600,
+   "has": {
+    "small_office": 1
+   }
+  },
+  {
+   "id": "office_stars",
+   "reward": 800,
+   "stars": 4,
+   "stars_category": "offices"
+  },
+  {
+   "id": "fifty_colonists",
+   "reward": 2000,
+   "colonists": 50,
+   "morale": 70
+  },
+  {
+   "id": "dome_9",
+   "reward": 3000,
+   "grid": 9
+  },
+  {
+   "id": "city_hall_3",
+   "reward": 2000,
+   "city_hall": 3
+  },
+  {
+   "id": "happy_home_3",
+   "reward": 3000,
+   "home_level": 3
+  }
+ ]
 }

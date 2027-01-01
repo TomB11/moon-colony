@@ -14,7 +14,8 @@ import tools.jackson.databind.json.JsonMapper;
 public record Balance(
         Start start,
         Time time,
-        EarthSupport earthSupport,
+        Emergency emergency,
+        List<Mission> missions,
         double waterPerColonist,
         Arrivals arrivals,
         LowMorale lowMorale,
@@ -36,7 +37,15 @@ public record Balance(
 
     public record Time(double secondsPerDay, List<Integer> speeds) {}
 
-    public record EarthSupport(double perDay, double perColonistPerDay) {}
+    /** Money that Earth sends once to a colony that earns nothing and has less than {@code moneyBelow}. */
+    public record Emergency(double moneyBelow, double amount) {}
+
+    /**
+     * A task and its reward. Every field that is not null has to be met. {@code homeLevel} asks for a home of at least
+     * that level which misses nothing; {@code starsCategory} narrows {@code stars} to one category.
+     */
+    public record Mission(String id, double reward, Map<String, Integer> has, Integer colonists, Double morale,
+                          Integer cityHall, Integer grid, Integer homeLevel, Integer stars, String starsCategory) {}
 
     public record Arrivals(double minMorale, int basePerDay, int extraPerColonists, double highMorale,
                            int highMoraleBonus) {}
@@ -44,7 +53,7 @@ public record Balance(
     public record LowMorale(double leaveBelow, double leaveSharePerDay, int minColonists) {}
 
     public record Shortage(double moralePerDay, double moraleFloor, double recoveryPerDay,
-                           double miningIncomeFactor) {}
+                           double incomeFactor) {}
 
     /** {@code multiplier} holds, for each level, how many times the level 1 figures count. */
     public record Upgrades(int maxLevel, List<Double> multiplier) {}

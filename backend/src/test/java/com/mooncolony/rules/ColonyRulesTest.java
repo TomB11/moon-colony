@@ -23,6 +23,9 @@ import org.junit.jupiter.api.Test;
 
 class ColonyRulesTest {
 
+    /** Past the last mission, so that rewards do not mix into the figures. */
+    private static final int ALL_PAID = Balance.load().missions().size();
+
     private final ColonyRules rules = new ColonyRules(Balance.load(), new ReleaseLimits(7, 5));
     private final Colony start = rules.newColony(UUID.randomUUID());
 
@@ -52,8 +55,8 @@ class ColonyRulesTest {
     @Test
     void demolishingRefundsHalfTheCost() {
         var built = rules.build(start, "shop", 1, 1);
-        assertThat(built.money()).isEqualTo(750);
-        assertThat(rules.demolish(built, 1, 1).money()).isEqualTo(875);
+        assertThat(built.money()).isEqualTo(550);
+        assertThat(rules.demolish(built, 1, 1).money()).isEqualTo(675);
         assertRefused(Code.PLOT_EMPTY, () -> rules.demolish(built, 2, 2));
     }
 
@@ -156,7 +159,8 @@ class ColonyRulesTest {
 
     private Condition homeCondition(double penalty, PlacedBuilding home, PlacedBuilding... more) {
         var t = town(5000, 15, 5, Stream.concat(Stream.of(home), Stream.of(more)).toArray(PlacedBuilding[]::new));
-        var short_ = new Colony(t.id(), t.day(), t.money(), t.colonists(), t.grid(), penalty, 0, t.buildings());
+        var short_ = new Colony(t.id(), t.day(), t.money(), t.colonists(), t.grid(), penalty, 0, ALL_PAID, false,
+                t.buildings());
         return rules.previewUpgrade(short_, home).conditions().stream()
                 .filter(c -> c.kind() == ConditionKind.HOME_MORALE).findFirst().orElseThrow();
     }
@@ -252,7 +256,7 @@ class ColonyRulesTest {
     private static Colony town(double money, int colonists, int grid, PlacedBuilding... more) {
         var buildings = new ArrayList<>(List.of(at("city_hall", 0, 0)));
         buildings.addAll(List.of(more));
-        return new Colony(UUID.randomUUID(), 10, money, colonists, grid, 0, 0, buildings);
+        return new Colony(UUID.randomUUID(), 10, money, colonists, grid, 0, 0, ALL_PAID, false, buildings);
     }
 
     private static Colony colony(double money, int colonists, int grid, int calmDays, String... types) {
@@ -260,7 +264,8 @@ class ColonyRulesTest {
         for (int i = 0; i < types.length; i++) {
             buildings.add(new PlacedBuilding(types[i], 1 + i / 5, i % 5 - 2));
         }
-        return new Colony(UUID.randomUUID(), 10, money, colonists, grid, 0, calmDays, buildings);
+        return new Colony(UUID.randomUUID(), 10, money, colonists, grid, 0, calmDays, ALL_PAID,
+                false, buildings);
     }
 
     private static void assertRefused(Code code, ThrowingCallable action) {

@@ -11,6 +11,7 @@ import com.mooncolony.rules.Colony.PlacedBuilding;
 import com.mooncolony.rules.ColonyRules;
 import com.mooncolony.rules.ColonyStats;
 import com.mooncolony.rules.Effect;
+import com.mooncolony.rules.Missions.MissionStatus;
 import com.mooncolony.rules.Previews.PlotPreview;
 import com.mooncolony.rules.Previews.UpgradePreview;
 import com.mooncolony.rules.RuleViolation;
@@ -33,10 +34,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api")
 class ColonyController {
 
-    record GameView(double secondsPerDay, List<Integer> speeds, double demolishRefund, List<BuildingType> buildings) {}
+    record GameView(double secondsPerDay, List<Integer> speeds, double demolishRefund, List<BuildingType> buildings,
+                    List<MissionReward> missions) {}
 
+    record MissionReward(String id, double reward) {}
+
+    /** {@code mission} is null when all are done. */
     record ColonyView(UUID id, int day, double money, int colonists, int grid, int daysWithoutShortage,
-                      List<BuildingView> buildings, ColonyStats stats) {}
+                      MissionStatus mission, int missionsDone, boolean emergencyUsed, List<BuildingView> buildings, ColonyStats stats) {}
 
     /**
      * {@code upgrade} is null at the top level, {@code home} when it is not a home and {@code stars} when it has none.
@@ -63,7 +68,8 @@ class ColonyController {
     @GetMapping("/game")
     GameView game() {
         return new GameView(balance.time().secondsPerDay(), balance.time().speeds(), balance.demolishRefund(),
-                rules.availableBuildings());
+                rules.availableBuildings(),
+                balance.missions().stream().map(m -> new MissionReward(m.id(), m.reward())).toList());
     }
 
     @PostMapping("/colonies")
@@ -124,6 +130,7 @@ class ColonyController {
 
     private ColonyView view(Colony c) {
         return new ColonyView(c.id(), c.day(), c.money(), c.colonists(), c.grid(), c.daysWithoutShortage(),
+                rules.mission(c), c.mission(), c.emergencyUsed(),
                 c.buildings().stream().map(b -> view(c, b)).toList(), rules.stats(c));
     }
 

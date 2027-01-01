@@ -1,0 +1,154 @@
+package com.mooncolony.rules;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import com.mooncolony.rules.Balance.Mission;
+import com.mooncolony.rules.Colony.PlacedBuilding;
+import com.mooncolony.rules.Missions.Progress;
+
+import org.junit.jupiter.api.Test;
+
+class MissionsTest {
+
+    private final Balance balance = Balance.load();
+    private final Missions missions = new Missions(balance);
+    private final ColonyRules rules = new ColonyRules(balance, new ReleaseLimits(7, 5));
+    private final Colony start = rules.newColony(UUID.randomUUID());
+
+    @Test
+    void startsWithTheFirstMissionAnd800() {
+        var status = missions.status(start);
+        assertThat(start.money()).isEqualTo(800);
+        assertThat(status.number()).isEqualTo(1);
+        assertThat(status.of()).isEqualTo(16);
+        assertThat(status.id()).isEqualTo("two_homes");
+        assertThat(status.reward()).isEqualTo(200);
+        assertThat(status.progress()).containsExactly(new Progress("HAS", 0, 2));
+    }
+
+    @Test
+    void paysAtOnceAndOpensTheNext() {
+        var one = rules.build(start, "housing_module", 0, 1);
+        assertThat(one.money()).isEqualTo(700);
+        assertThat(missions.status(one).progress()).containsExactly(new Progress("HAS", 1, 2));
+        var two = rules.build(one, "housing_module", 0, 2);
+        assertThat(two.money()).isEqualTo(800);
+        assertThat(missions.status(two).id()).isEqualTo("power_and_water");
+    }
+
+    @Test
+    void paysEveryMissionAlreadyMet() {
+        var settled = missions.settle(oldTown());
+        assertThat(settled.money()).isEqualTo(200 + 250 + 300 + 300);
+        assertThat(missions.status(settled).number()).isEqualTo(5);
+        assertThat(missions.settle(settled)).isEqualTo(settled);
+    }
+
+    private static Colony oldTown() {
+        return colony(0, 5, 0, at("housing_module", 0, 1, 1), at("shop", 0, 2, 1), at("housing_module", 1, 0, 1),
+                at("solar_plant", -1, 0, 1), at("water_pump", -1, 1, 1), at("regolith_mine", 2, -2, 1));
+    }
+
+    @Test
+    void aPaidMissionStaysPaid() {
+        var two = rules.build(rules.build(start, "housing_module", 0, 1), "housing_module", 0, 2);
+        var less = rules.demolish(two, 0, 2);
+        assertThat(missions.status(less).number()).isEqualTo(2);
+        assertThat(rules.build(less, "housing_module", 0, 2).money()).isEqualTo(750);
+    }
+
+    @Test
+    void upgradedHomesCountForHappyHome() {
+        int happyHome = index("happy_home");
+        var upgraded = at("housing_module", 0, 1, 2);
+        var shop = at("shop", 0, 2, 1);
+        assertThat(missions.settle(colony(0, 5, happyHome, upgraded, shop)).mission()).isEqualTo(happyHome);
+        assertThat(missions.settle(colony(0, 5, happyHome, upgraded, shop, at("park", 1, 1, 1))).mission())
+                .isGreaterThan(happyHome);
+    }
+
+    @Test
+    void aSmallHappyHomeIsNotEnoughForALaterMission() {
+        int second = index("happy_home_2");
+        assertThat(missions.settle(colony(0, 5, second, at("housing_module", 0, 1, 1), at("shop", 0, 2, 1)))
+                .mission()).isEqualTo(second);
+    }
+
+    @Test
+    void colonistsAndMoraleAreBothNeeded() {
+        int growing = index("growing_town");
+        var happy = new PlacedBuilding[] {at("housing_module", 0, 1, 1), at("shop", 0, 2, 1)};
+        assertThat(missions.settle(colony(0, 19, growing, happy)).mission()).isEqualTo(growing);
+        assertThat(missions.settle(colony(0, 20, growing, happy[0])).mission()).isEqualTo(growing);
+        assertThat(missions.settle(colony(0, 20, growing, happy)).mission()).isGreaterThan(growing);
+    }
+
+    @Test
+    void officeStarsNeedAnOffice() {
+        int office = index("office_stars");
+        var fourStars = colony(0, 5, office, at("shop", 1, 1, 1), at("housing_module", 0, 1, 1),
+                at("housing_module", 1, 0, 1));
+        assertThat(missions.settle(fourStars).mission()).isEqualTo(office);
+        int any = index("four_stars");
+        assertThat(missions.settle(new Colony(fourStars.id(), 10, 0, 5, 5, 0, 0, any, false, fourStars.buildings()))
+                .mission()).isGreaterThan(any);
+    }
+
+    @Test
+    void afterTheLastMissionNothingMoreIsPaid() {
+        var done = colony(5, 5, balance.missions().size());
+        assertThat(missions.status(done)).isNull();
+        assertThat(missions.settle(done)).isEqualTo(done);
+    }
+
+    @Test
+    void earthSendsNothingByTheDay() {
+        var colony = start;
+        for (int i = 0; i < 5; i++) {
+            colony = rules.advanceDay(colony);
+        }
+        assertThat(colony.money()).isEqualTo(800);
+    }
+
+    @Test
+    void emergencyComesOnce() {
+        var saved = rules.advanceDay(colony(249, 5, 0));
+        assertThat(saved.money()).isEqualTo(549);
+        assertThat(saved.emergencyUsed()).isTrue();
+        var poorAgain = new Colony(saved.id(), 11, 249, 5, 5, 0, 0, 0, true, saved.buildings());
+        assertThat(rules.advanceDay(poorAgain).money()).isEqualTo(249);
+    }
+
+    @Test
+    void noEmergencyWithIncomeOrEnoughMoney() {
+        assertThat(rules.advanceDay(colony(250, 5, 0)).emergencyUsed()).isFalse();
+        assertThat(rules.advanceDay(colony(0, 5, 0, at("shop", 1, 1, 1))).emergencyUsed()).isFalse();
+    }
+
+    @Test
+    void aMissionPaidTheSameDayMakesTheEmergencyNeedless() {
+        var homes = colony(0, 5, 0, at("housing_module", 0, 1, 1), at("housing_module", 0, 2, 1),
+                at("solar_plant", 1, 0, 1), at("water_pump", 1, 1, 1));
+        var next = rules.advanceDay(homes);
+        assertThat(next.money()).isEqualTo(450);
+        assertThat(next.emergencyUsed()).isFalse();
+    }
+
+    private int index(String id) {
+        return balance.missions().stream().map(Mission::id).toList().indexOf(id);
+    }
+
+    private static Colony colony(double money, int colonists, int mission, PlacedBuilding... more) {
+        var buildings = new ArrayList<>(List.of(at("city_hall", 0, 0, 1)));
+        buildings.addAll(List.of(more));
+        return new Colony(UUID.randomUUID(), 10, money, colonists, 5, 0, 0, mission, false, buildings);
+    }
+
+    private static PlacedBuilding at(String type, int row, int col, int level) {
+        return new PlacedBuilding(type, row, col, level);
+    }
+}

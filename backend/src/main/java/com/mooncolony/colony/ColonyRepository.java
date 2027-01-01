@@ -30,15 +30,16 @@ class ColonyRepository {
 
     private Optional<Colony> load(UUID id, String lock) {
         return jdbc.sql("""
-                        SELECT day, money, colonists, grid, shortage_penalty, days_without_shortage
+                        SELECT day, money, colonists, grid, shortage_penalty, days_without_shortage, mission,
+                            emergency_used
                         FROM colony WHERE id = :id""" + lock)
                 .param("id", id)
                 .query((rs, n) -> new Colony(id, rs.getInt("day"), rs.getDouble("money"), rs.getInt("colonists"),
                         rs.getInt("grid"), rs.getDouble("shortage_penalty"), rs.getInt("days_without_shortage"),
-                        List.of()))
+                        rs.getInt("mission"), rs.getBoolean("emergency_used"), List.of()))
                 .optional()
                 .map(c -> new Colony(c.id(), c.day(), c.money(), c.colonists(), c.grid(), c.shortagePenalty(),
-                        c.daysWithoutShortage(), buildings(id)));
+                        c.daysWithoutShortage(), c.mission(), c.emergencyUsed(), buildings(id)));
     }
 
     private List<PlacedBuilding> buildings(UUID id) {
@@ -53,8 +54,9 @@ class ColonyRepository {
 
     void insert(Colony colony) {
         jdbc.sql("""
-                        INSERT INTO colony (id, day, money, colonists, grid, shortage_penalty, days_without_shortage)
-                        VALUES (:id, :day, :money, :colonists, :grid, :penalty, :calmDays)""")
+                        INSERT INTO colony (id, day, money, colonists, grid, shortage_penalty, days_without_shortage,
+                            mission, emergency_used)
+                        VALUES (:id, :day, :money, :colonists, :grid, :penalty, :calmDays, :mission, :emergencyUsed)""")
                 .param("id", colony.id())
                 .param("day", colony.day())
                 .param("money", colony.money())
@@ -62,6 +64,8 @@ class ColonyRepository {
                 .param("grid", colony.grid())
                 .param("penalty", colony.shortagePenalty())
                 .param("calmDays", colony.daysWithoutShortage())
+                .param("mission", colony.mission())
+                .param("emergencyUsed", colony.emergencyUsed())
                 .update();
         colony.buildings().forEach(b -> insertBuilding(colony.id(), b));
     }
@@ -70,7 +74,8 @@ class ColonyRepository {
     void update(Colony before, Colony after) {
         jdbc.sql("""
                         UPDATE colony SET day = :day, money = :money, colonists = :colonists, grid = :grid,
-                            shortage_penalty = :penalty, days_without_shortage = :calmDays, updated_at = now()
+                            shortage_penalty = :penalty, days_without_shortage = :calmDays, mission = :mission,
+                            emergency_used = :emergencyUsed, updated_at = now()
                         WHERE id = :id""")
                 .param("id", after.id())
                 .param("day", after.day())
@@ -79,6 +84,8 @@ class ColonyRepository {
                 .param("grid", after.grid())
                 .param("penalty", after.shortagePenalty())
                 .param("calmDays", after.daysWithoutShortage())
+                .param("mission", after.mission())
+                .param("emergencyUsed", after.emergencyUsed())
                 .update();
         before.buildings().stream().filter(b -> !after.buildings().contains(b))
                 .forEach(b -> deleteBuilding(after.id(), b));

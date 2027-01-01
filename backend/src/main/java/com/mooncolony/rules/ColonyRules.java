@@ -19,6 +19,7 @@ import com.mooncolony.rules.ColonyStats.ArrivalsStatus;
 import com.mooncolony.rules.ColonyStats.ExpansionStatus;
 import com.mooncolony.rules.ColonyStats.Homes;
 import com.mooncolony.rules.ColonyStats.Supply;
+import com.mooncolony.rules.Missions.MissionStatus;
 import com.mooncolony.rules.Previews.Condition;
 import com.mooncolony.rules.Previews.ConditionKind;
 import com.mooncolony.rules.Previews.NeighbourChange;
@@ -33,10 +34,12 @@ public class ColonyRules {
 
     private final Balance balance;
     private final ReleaseLimits limits;
+    private final Missions missions;
 
     public ColonyRules(Balance balance, ReleaseLimits limits) {
         this.balance = balance;
         this.limits = limits;
+        this.missions = new Missions(balance);
     }
 
     /** Buildings that the player can choose from in this version, City Hall included. */
@@ -46,11 +49,11 @@ public class ColonyRules {
 
     public Colony newColony(UUID id) {
         var start = balance.start();
-        return new Colony(id, 0, start.money(), start.colonists(), start.grid(), 0, 0,
-                List.of(new PlacedBuilding(CITY_HALL, 0, 0)));
+        return new Colony(id, 0, start.money(), start.colonists(), start.grid(), 0, 0, 0,
+                false, List.of(new PlacedBuilding(CITY_HALL, 0, 0)));
     }
 
-    /** Order matters: income, shortage check, shortage penalty, then colonists. */
+    /** Order matters: income, shortage check, shortage penalty, colonists, missions, then the emergency delivery. */
     public Colony advanceDay(Colony colony) {
         var before = stats(colony);
         var shortage = balance.shortage();
@@ -61,10 +64,14 @@ public class ColonyRules {
         int calmDays = before.shortage() ? 0 : colony.daysWithoutShortage() + 1;
 
         var changed = new Colony(colony.id(), colony.day() + 1, colony.money() + before.income(), colony.colonists(),
-                colony.grid(), penalty, calmDays, colony.buildings());
+                colony.grid(), penalty, calmDays, colony.mission(), colony.emergencyUsed(), colony.buildings());
         int arrivals = stats(changed).arrivalsPerDay();
-        return new Colony(changed.id(), changed.day(), changed.money(), changed.colonists() + arrivals,
-                changed.grid(), changed.shortagePenalty(), changed.daysWithoutShortage(), changed.buildings());
+        var next = missions.settle(new Colony(changed.id(), changed.day(), changed.money(),
+                changed.colonists() + arrivals, changed.grid(), changed.shortagePenalty(),
+                changed.daysWithoutShortage(), changed.mission(), changed.emergencyUsed(), changed.buildings()));
+        var emergency = balance.emergency();
+        boolean stuck = before.income() == 0 && next.money() < emergency.moneyBelow();
+        return stuck && !next.emergencyUsed() ? next.withEmergency(emergency.amount()) : next;
     }
 
     public Colony build(Colony colony, String typeId, int row, int col) {
@@ -85,7 +92,13 @@ public class ColonyRules {
         if (type.cost() > colony.money()) {
             throw new RuleViolation(Code.NOT_ENOUGH_MONEY);
         }
-        return with(colony, colony.money() - type.cost(), colony.grid(), withNew(colony, typeId, row, col));
+        return missions.settle(
+                with(colony, colony.money() - type.cost(), colony.grid(), withNew(colony, typeId, row, col)));
+    }
+
+    /** The current mission, or null when all are done. */
+    public MissionStatus mission(Colony colony) {
+        return missions.status(colony);
     }
 
     /** What the building would do on each plot under the dome. Says nothing about money. */
@@ -212,7 +225,8 @@ public class ColonyRules {
         if (next.cost() > colony.money()) {
             throw new RuleViolation(Code.NOT_ENOUGH_MONEY);
         }
-        return with(colony, colony.money() - next.cost(), colony.grid(), withUpgraded(colony, placed));
+        return missions.settle(
+                with(colony, colony.money() - next.cost(), colony.grid(), withUpgraded(colony, placed)));
     }
 
     /** Returns a share of everything spent on the building, upgrades included. */
@@ -225,7 +239,8 @@ public class ColonyRules {
         double spent = type.cost()
                 + type.upgradeCosts().stream().limit(placed.level() - 1).mapToDouble(Double::doubleValue).sum();
         var buildings = colony.buildings().stream().filter(b -> !b.isAt(row, col)).toList();
-        return with(colony, colony.money() + spent * balance.demolishRefund(), colony.grid(), buildings);
+        return missions.settle(
+                with(colony, colony.money() + spent * balance.demolishRefund(), colony.grid(), buildings));
     }
 
     public Colony expand(Colony colony) {
@@ -233,7 +248,7 @@ public class ColonyRules {
         if (next == null || !next.ready()) {
             throw new RuleViolation(Code.EXPANSION_NOT_READY);
         }
-        return with(colony, colony.money() - next.cost(), next.to(), colony.buildings());
+        return missions.settle(with(colony, colony.money() - next.cost(), next.to(), colony.buildings()));
     }
 
     public ColonyStats stats(Colony colony) {
@@ -243,13 +258,11 @@ public class ColonyRules {
         boolean shortage = electricity.balance() < 0 || water.balance() < 0;
 
         double morale = town.morale();
-        double earth = balance.earthSupport().perDay()
-                + balance.earthSupport().perColonistPerDay() * colony.colonists();
-        double mining = town.income() * (shortage ? balance.shortage().miningIncomeFactor() : 1);
+        double income = town.income() * (shortage ? balance.shortage().incomeFactor() : 1);
         int housing = (int) sum(colony, BuildingType::housing);
 
         int arrivals = arrivals(colony.colonists(), housing, morale, shortage);
-        return new ColonyStats(electricity, water, morale, homes(colony), earth, mining, housing, shortage, arrivals,
+        return new ColonyStats(electricity, water, morale, homes(colony), income, housing, shortage, arrivals,
                 arrivalsStatus(arrivals, morale, shortage), expansionStatus(colony, morale));
     }
 
@@ -353,6 +366,6 @@ public class ColonyRules {
 
     private static Colony with(Colony c, double money, int grid, List<PlacedBuilding> buildings) {
         return new Colony(c.id(), c.day(), money, c.colonists(), grid, c.shortagePenalty(), c.daysWithoutShortage(),
-                buildings);
+                c.mission(), c.emergencyUsed(), buildings);
     }
 }

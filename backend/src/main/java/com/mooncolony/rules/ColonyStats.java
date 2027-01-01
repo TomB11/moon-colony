@@ -10,8 +10,7 @@ public record ColonyStats(
         Supply water,
         double morale,
         Homes homes,
-        double earthIncome,
-        double miningIncome,
+        double income,
         int housing,
         boolean shortage,
         int arrivalsPerDay,
@@ -39,10 +38,5 @@ public record ColonyStats(
         public boolean ready() {
             return colonistsMet && moraleMet && basicNeedsMet && costMet;
         }
-    }
-
-    @JsonProperty
-    public double income() {
-        return earthIncome + miningIncome;
     }
 }
