@@ -10,7 +10,7 @@ import { Icon } from './icon';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (store.colony()?.stats?.homes; as homes) {
-      <section class="caption" [class.calm]="!missing().length">
+      <section class="caption">
         @if (!homes.total) {
           <p>{{ texts.get('homesNone') }}</p>
         } @else {
@@ -53,28 +53,10 @@ import { Icon } from './icon';
     li.met mc-icon {
       color: var(--good);
     }
+    /* A phone has no room for it. The advice under the goal and the bubbles above the homes say the same. */
     @media (max-width: 760px) {
-      section {
-        width: auto;
-        margin-top: 6px;
-        padding: 6px 12px;
-      }
-      /* Good news can wait where there is little room. */
-      .calm {
+      :host {
         display: none;
-      }
-      h2 {
-        font-size: 13px;
-      }
-      ul {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0 12px;
-        margin: 0;
-        font-size: 12px;
-      }
-      li {
-        gap: 4px;
       }
     }
   `,

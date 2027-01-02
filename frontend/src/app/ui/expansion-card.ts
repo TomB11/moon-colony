@@ -24,7 +24,13 @@ import { Icon } from './icon';
               </li>
             }
           </ul>
-          <button type="button" class="action main" [disabled]="!goal.ready" (click)="store.expand()">
+          <button
+            type="button"
+            class="action main"
+            [class.waiting]="!goal.ready"
+            [disabled]="!goal.ready"
+            (click)="store.expand()"
+          >
             {{ texts.get('expand') }}
           </button>
           <p class="advice">{{ advice() }}</p>
@@ -69,7 +75,8 @@ import { Icon } from './icon';
         width: auto;
         padding: 8px 12px;
       }
-      .calm {
+      .calm,
+      .waiting {
         display: none;
       }
       ul {
