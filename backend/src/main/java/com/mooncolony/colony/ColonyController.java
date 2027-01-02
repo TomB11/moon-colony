@@ -9,6 +9,7 @@ import java.util.stream.IntStream;
 import com.mooncolony.colony.ColonyService.ColonyNotFound;
 import com.mooncolony.rules.Balance;
 import com.mooncolony.rules.Balance.BuildingType;
+import com.mooncolony.rules.Balance.Level;
 import com.mooncolony.rules.Balance.Offset;
 import com.mooncolony.rules.Colony;
 import com.mooncolony.rules.Colony.PlacedBuilding;
@@ -40,13 +41,17 @@ class ColonyController {
 
     /** {@code reach} holds the plots that a building changes at each level, for buildings that change any. */
     record GameView(double secondsPerDay, List<Integer> speeds, double demolishRefund, List<BuildingType> buildings,
-                    List<MissionReward> missions, Map<String, List<List<Offset>>> reach) {}
+                    List<MissionReward> missions, Map<String, List<List<Offset>>> reach, Level level) {}
 
     record MissionReward(String id, double reward) {}
 
-    /** {@code mission} is null when all are done. */
+    /** How the level ended. {@code seen} is false until the player has been told. */
+    record Finish(int day, int stars, boolean seen) {}
+
+    /** {@code mission} is null when all are done and {@code finish} until then. */
     record ColonyView(UUID id, int day, double money, int colonists, int grid, int daysWithoutShortage,
-                      MissionStatus mission, int missionsDone, boolean emergencyUsed, List<BuildingView> buildings, ColonyStats stats) {}
+                      MissionStatus mission, int missionsDone, boolean emergencyUsed, Finish finish,
+                      List<BuildingView> buildings, ColonyStats stats) {}
 
     /**
      * {@code upgrade} is null at the top level, {@code home} when it is not a home and {@code stars} when it has none.
@@ -59,6 +64,8 @@ class ColonyController {
     record NewBuilding(String type, int row, int col) {}
 
     record Upgrade(int fromLevel) {}
+
+    record Expand(int fromGrid) {}
 
     private final ColonyService colonies;
     private final ColonyRules rules;
@@ -76,7 +83,7 @@ class ColonyController {
                 rules.availableBuildings(),
                 balance.missions().stream().map(m -> new MissionReward(m.id(), m.reward())).toList(),
                 rules.availableBuildings().stream().filter(b -> !balance.reach().plots(b, 1).isEmpty())
-                        .collect(Collectors.toMap(BuildingType::id, this::reach)));
+                        .collect(Collectors.toMap(BuildingType::id, this::reach)), balance.level());
     }
 
     private List<List<Offset>> reach(BuildingType type) {
@@ -122,8 +129,13 @@ class ColonyController {
     }
 
     @PostMapping("/colonies/{id}/expansion")
-    ColonyView expand(@PathVariable UUID id) {
-        return view(colonies.expand(id));
+    ColonyView expand(@PathVariable UUID id, @RequestBody Expand request) {
+        return view(colonies.expand(id, request.fromGrid()));
+    }
+
+    @PostMapping("/colonies/{id}/finish-seen")
+    ColonyView finishSeen(@PathVariable UUID id) {
+        return view(colonies.finishSeen(id));
     }
 
     @ExceptionHandler
@@ -143,6 +155,8 @@ class ColonyController {
     private ColonyView view(Colony c) {
         return new ColonyView(c.id(), c.day(), c.money(), c.colonists(), c.grid(), c.daysWithoutShortage(),
                 rules.mission(c), c.mission(), c.emergencyUsed(),
+                c.finishedDay() == null ? null
+                        : new Finish(c.finishedDay(), balance.level().stars(c.finishedDay()), c.finishSeen()),
                 c.buildings().stream().map(b -> view(c, b)).toList(), rules.stats(c));
     }
 

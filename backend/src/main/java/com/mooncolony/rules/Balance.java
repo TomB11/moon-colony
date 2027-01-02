@@ -17,6 +17,7 @@ public record Balance(
         Time time,
         Emergency emergency,
         List<Mission> missions,
+        Level level,
         double waterPerColonist,
         Arrivals arrivals,
         LowMorale lowMorale,
@@ -44,10 +45,20 @@ public record Balance(
 
     /**
      * A task and its reward. Every field that is not null has to be met. {@code homeLevel} asks for a home of at least
-     * that level which misses nothing; {@code starsCategory} narrows {@code stars} to one category.
+     * that level which misses nothing; {@code starsCategory} narrows {@code stars} to one category. {@code income} is
+     * after upkeep. With {@code days}, everything has to be met at the end of that many days in a row, without a shortage.
      */
     public record Mission(String id, double reward, Map<String, Integer> has, Integer colonists, Double morale,
-                          Integer cityHall, Integer grid, Integer homeLevel, Integer stars, String starsCategory) {}
+                          Integer cityHall, Integer grid, Integer homeLevel, Integer stars, String starsCategory,
+                          Double income, Integer days) {}
+
+    /** The last days on which the finished level is still worth three and two stars. */
+    public record Level(int threeStarsDay, int twoStarsDay) {
+
+        public int stars(int day) {
+            return day <= threeStarsDay ? 3 : day <= twoStarsDay ? 2 : 1;
+        }
+    }
 
     public record Arrivals(double minMorale, int basePerDay, int extraPerColonists, double highMorale,
                            int highMoraleBonus) {}

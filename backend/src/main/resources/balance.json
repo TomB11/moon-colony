@@ -808,6 +808,18 @@
    "id": "happy_home_3",
    "reward": 2000,
    "home_level": 3
+  },
+  {
+   "id": "self_reliant",
+   "reward": 0,
+   "colonists": 90,
+   "morale": 70,
+   "income": 150,
+   "days": 10
   }
- ]
+ ],
+ "level": {
+  "three_stars_day": 150,
+  "two_stars_day": 225
+ }
 }

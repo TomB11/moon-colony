@@ -39,7 +39,7 @@ public class ColonyRules {
     public ColonyRules(Balance balance, ReleaseLimits limits) {
         this.balance = balance;
         this.limits = limits;
-        this.missions = new Missions(balance);
+        this.missions = new Missions(balance, this::stats);
     }
 
     /** Buildings that the player can choose from in this version, City Hall included. */
@@ -67,12 +67,9 @@ public class ColonyRules {
                 : Math.min(0, colony.shortagePenalty() + shortage.recoveryPerDay());
         int calmDays = bad ? 0 : colony.daysWithoutShortage() + 1;
 
-        var changed = new Colony(colony.id(), colony.day() + 1,
-                Math.max(0, colony.money() + before.net()), colony.colonists(), colony.grid(), penalty, calmDays, colony.mission(), colony.emergencyUsed(), colony.buildings());
+        var changed = colony.nextDay(Math.max(0, colony.money() + before.net()), penalty, calmDays);
         int arrivals = stats(changed).arrivalsPerDay();
-        var next = missions.settle(new Colony(changed.id(), changed.day(), changed.money(),
-                changed.colonists() + arrivals, changed.grid(), changed.shortagePenalty(),
-                changed.daysWithoutShortage(), changed.mission(), changed.emergencyUsed(), changed.buildings()));
+        var next = missions.settle(missions.judgeDay(changed.withColonists(changed.colonists() + arrivals)));
         var emergency = balance.emergency();
         boolean stuck = before.net() <= 0 && next.money() < emergency.moneyBelow();
         return stuck && !next.emergencyUsed() ? next.withEmergency(emergency.amount()) : next;
@@ -372,7 +369,6 @@ public class ColonyRules {
     }
 
     private static Colony with(Colony c, double money, int grid, List<PlacedBuilding> buildings) {
-        return new Colony(c.id(), c.day(), money, c.colonists(), grid, c.shortagePenalty(), c.daysWithoutShortage(),
-                c.mission(), c.emergencyUsed(), buildings);
+        return c.with(money, grid, buildings);
     }
 }

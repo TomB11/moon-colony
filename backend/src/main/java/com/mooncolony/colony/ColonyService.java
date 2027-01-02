@@ -54,8 +54,13 @@ class ColonyService {
         return change(id, c -> rules.demolish(c, row, col));
     }
 
-    Colony expand(UUID id) {
-        return change(id, rules::expand);
+    /** Does nothing when the dome has left {@code fromGrid}, so a double click buys one expansion, not two. */
+    Colony expand(UUID id, int fromGrid) {
+        return change(id, c -> c.grid() == fromGrid ? rules.expand(c) : c);
+    }
+
+    Colony finishSeen(UUID id) {
+        return change(id, Colony::withFinishSeen);
     }
 
     private Colony change(UUID id, UnaryOperator<Colony> action) {

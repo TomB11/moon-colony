@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test;
 class MissionsTest {
 
     private final Balance balance = Balance.load();
-    private final Missions missions = new Missions(balance);
     private final ColonyRules rules = new ColonyRules(balance, new ReleaseLimits(7, 5, Set.of()));
+    private final Missions missions = new Missions(balance, rules::stats);
     private final Colony start = rules.newColony(UUID.randomUUID());
 
     @Test
@@ -25,7 +25,7 @@ class MissionsTest {
         var status = missions.status(start);
         assertThat(start.money()).isEqualTo(800);
         assertThat(status.number()).isEqualTo(1);
-        assertThat(status.of()).isEqualTo(16);
+        assertThat(status.of()).isEqualTo(17);
         assertThat(status.id()).isEqualTo("two_homes");
         assertThat(status.reward()).isEqualTo(150);
         assertThat(status.progress()).containsExactly(new Progress("HAS", 0, 2));
@@ -148,6 +148,72 @@ class MissionsTest {
         var next = rules.advanceDay(homes);
         assertThat(next.money()).isEqualTo(350);
         assertThat(next.emergencyUsed()).isFalse();
+    }
+
+    private static final int EXAM = 16;
+
+    /** Offices that earn {@code 3 * 75} beside a park, and a home with a shop and a school: morale 70. */
+    private static Colony examTown(int colonists, int examDays) {
+        var town = List.of(at("city_hall", 0, 0, 3), at("housing_module", 1, 1, 1), at("shop", 1, 2, 1),
+                at("school", 1, 0, 1), at("company_hq", -2, 2, 1), at("restaurant", -2, 3, 1), at("park", -2, 1, 1),
+                at("company_hq", -3, 1, 1), at("shop", -1, 2, 1), at("company_hq", -3, 3, 1), at("park", -3, 2, 1),
+                at("solar_plant", 4, 4, 3), at("solar_plant", 4, 3, 3), at("solar_plant", 4, 2, 3),
+                at("water_pump", 4, 1, 3), at("water_pump", 4, 0, 3));
+        return new Colony(UUID.randomUUID(), 139, 1000, colonists, 9, 0, 9, EXAM, false, examDays, null, false, town);
+    }
+
+    private double have(Colony colony, String kind) {
+        return missions.status(colony).progress().stream().filter(p -> p.kind().equals(kind)).findFirst()
+                .orElseThrow().have();
+    }
+
+    @Test
+    void examCountsOnlyDaysInARow() {
+        var colony = examTown(95, 0);
+        assertThat(missions.status(colony).id()).isEqualTo("self_reliant");
+        assertThat(missions.status(colony).progress()).extracting(Progress::kind)
+                .containsExactly("COLONISTS", "MORALE", "INCOME", "SUPPLY", "DAYS");
+        for (int day = 1; day <= 9; day++) {
+            colony = rules.advanceDay(colony);
+            assertThat(have(colony, "DAYS")).isEqualTo(day);
+        }
+        assertThat(colony.finishedDay()).isNull();
+        colony = rules.advanceDay(colony);
+        assertThat(missions.status(colony)).isNull();
+        assertThat(colony.finishedDay()).isEqualTo(149);
+    }
+
+    @Test
+    void examDoesNotAdvanceOnActions() {
+        var colony = rules.build(examTown(95, 9), "park", -4, -4);
+        assertThat(have(colony, "DAYS")).isEqualTo(9);
+        assertThat(colony.finishedDay()).isNull();
+    }
+
+    @Test
+    void aBadDayStartsTheExamAgain() {
+        assertThat(rules.advanceDay(examTown(60, 9)).examDays()).isZero();
+        assertThat(rules.advanceDay(rules.demolish(examTown(95, 9), 1, 2)).examDays()).isZero();
+        var dark = rules.demolish(rules.demolish(examTown(95, 9), 4, 4), 4, 3);
+        assertThat(rules.stats(dark).shortage()).isTrue();
+        assertThat(rules.advanceDay(dark).examDays()).isZero();
+    }
+
+    @Test
+    void finishingRatesTheDay() {
+        var level = balance.level();
+        assertThat(level.stars(level.threeStarsDay())).isEqualTo(3);
+        assertThat(level.stars(level.threeStarsDay() + 1)).isEqualTo(2);
+        assertThat(level.stars(level.twoStarsDay())).isEqualTo(2);
+        assertThat(level.stars(level.twoStarsDay() + 1)).isEqualTo(1);
+    }
+
+    @Test
+    void finishedLevelStaysFinished() {
+        var done = rules.advanceDay(examTown(95, 9));
+        var later = rules.advanceDay(rules.demolish(done, 1, 1));
+        assertThat(later.finishedDay()).isEqualTo(done.finishedDay());
+        assertThat(missions.status(later)).isNull();
     }
 
     private int index(String id) {

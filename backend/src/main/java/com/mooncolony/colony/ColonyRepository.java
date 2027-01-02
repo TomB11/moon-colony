@@ -31,15 +31,15 @@ class ColonyRepository {
     private Optional<Colony> load(UUID id, String lock) {
         return jdbc.sql("""
                         SELECT day, money, colonists, grid, shortage_penalty, days_without_shortage, mission,
-                            emergency_used
+                            emergency_used, exam_days, finished_day, finish_seen
                         FROM colony WHERE id = :id""" + lock)
                 .param("id", id)
                 .query((rs, n) -> new Colony(id, rs.getInt("day"), rs.getDouble("money"), rs.getInt("colonists"),
                         rs.getInt("grid"), rs.getDouble("shortage_penalty"), rs.getInt("days_without_shortage"),
-                        rs.getInt("mission"), rs.getBoolean("emergency_used"), List.of()))
+                        rs.getInt("mission"), rs.getBoolean("emergency_used"), rs.getInt("exam_days"),
+                        rs.getObject("finished_day", Integer.class), rs.getBoolean("finish_seen"), List.of()))
                 .optional()
-                .map(c -> new Colony(c.id(), c.day(), c.money(), c.colonists(), c.grid(), c.shortagePenalty(),
-                        c.daysWithoutShortage(), c.mission(), c.emergencyUsed(), buildings(id)));
+                .map(c -> c.withBuildings(buildings(id)));
     }
 
     private List<PlacedBuilding> buildings(UUID id) {
@@ -75,7 +75,8 @@ class ColonyRepository {
         jdbc.sql("""
                         UPDATE colony SET day = :day, money = :money, colonists = :colonists, grid = :grid,
                             shortage_penalty = :penalty, days_without_shortage = :calmDays, mission = :mission,
-                            emergency_used = :emergencyUsed, updated_at = now()
+                            emergency_used = :emergencyUsed, exam_days = :examDays, finished_day = :finishedDay,
+                            finish_seen = :finishSeen, updated_at = now()
                         WHERE id = :id""")
                 .param("id", after.id())
                 .param("day", after.day())
@@ -86,6 +87,9 @@ class ColonyRepository {
                 .param("calmDays", after.daysWithoutShortage())
                 .param("mission", after.mission())
                 .param("emergencyUsed", after.emergencyUsed())
+                .param("examDays", after.examDays())
+                .param("finishedDay", after.finishedDay())
+                .param("finishSeen", after.finishSeen())
                 .update();
         before.buildings().stream().filter(b -> !after.buildings().contains(b))
                 .forEach(b -> deleteBuilding(after.id(), b));
