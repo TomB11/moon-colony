@@ -11,6 +11,7 @@ import { Landing, Shot } from './landing';
 import { addLight } from './light';
 import { MOON_RADIUS, createMoon } from './moon';
 import { ReachMarks } from './reach-marks';
+import { StreetDetails } from './street-details';
 import { Crossings } from './streets';
 import { MOST_VEHICLES, Traffic } from './traffic';
 import { Sky } from './sky';
@@ -61,6 +62,7 @@ export class MoonScene {
 
   private readonly sky = new Sky();
   private readonly dome = new Dome();
+  private readonly details = new StreetDetails();
   private readonly crossings = new Crossings();
   private readonly colonists = new Colonists(this.crossings);
   private readonly traffic = new Traffic(this.crossings);
@@ -70,6 +72,7 @@ export class MoonScene {
   private readonly reach = new ReachMarks();
 
   private grid = 0;
+  private buildings: PlacedBuilding[] = [];
   /** How fast people and vehicles move; nothing for a pause. */
   private pace = 1;
   private zoom = 1;
@@ -91,7 +94,7 @@ export class MoonScene {
     this.castShadows(addLight(this.renderer, this.scene));
 
     this.scene.add(this.sky.object, createMoon(), this.dome.object, this.colonists.object, this.traffic.object);
-    this.scene.add(this.town, this.reach.object, this.cursor);
+    this.scene.add(this.details.object, this.town, this.reach.object, this.cursor);
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enablePan = false;
@@ -143,6 +146,8 @@ export class MoonScene {
         grewFrom: upgraded ? 0.7 : 0,
       });
     }
+    this.buildings = buildings;
+    this.details.show(buildings, this.grid);
     this.colonists.show(colonists, buildings, this.narrow ? MOST_PEOPLE / 2 : MOST_PEOPLE);
     this.traffic.show(buildings, this.narrow ? MOST_VEHICLES / 2 : MOST_VEHICLES);
     setPower(powered);
@@ -180,6 +185,7 @@ export class MoonScene {
     this.standing.clear();
     this.colonists.show(0, [], 0);
     this.traffic.show([], 0);
+    this.details.show([], grid);
     this.grid = 0;
     this.controls.enabled = false;
     setPower(true);
@@ -221,6 +227,8 @@ export class MoonScene {
   }
 
   growDome(to: number, done: () => void): void {
+    // The old edge of the town is no edge any more.
+    this.details.show(this.buildings, to);
     this.dome.grow(to, () => {
       this.grid = to;
       done();
