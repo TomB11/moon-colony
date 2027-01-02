@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CityHallParts, DOOR_OPEN, LEG_FOLD, ROCKET, createCityHall } from './city-hall';
 import { Dome } from './dome';
 import { disposeModel } from './kit';
-import { seeded } from './textures';
+import { seeded } from './seeded';
 
 const { lerp, smootherstep, clamp } = THREE.MathUtils;
 

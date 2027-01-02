@@ -11,7 +11,7 @@ import { Icon } from './icon';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (store.colony(); as colony) {
-      <section class="caption">
+      <section class="caption" [class.calm]="!colony.stats.expansion && !store.expanding()">
         @if (store.expanding()) {
           <h2>{{ texts.get('expanding') }}</h2>
         } @else if (colony.stats.expansion; as goal) {
@@ -24,13 +24,19 @@ import { Icon } from './icon';
               </li>
             }
           </ul>
-          <button type="button" class="action main" [disabled]="!goal.ready" (click)="store.expand()">
+          <button
+            type="button"
+            class="action main"
+            [class.waiting]="!goal.ready"
+            [disabled]="!goal.ready"
+            (click)="store.expand()"
+          >
             {{ texts.get('expand') }}
           </button>
-          <p class="advice">{{ texts.get(advice()) }}</p>
+          <p class="advice">{{ advice() }}</p>
         } @else {
           <h2>{{ texts.get('expandedTitle', { n: colony.grid }) }}</h2>
-          <p>{{ texts.get('expandedText') }}</p>
+          <p>{{ texts.get(hallLevel() < 3 ? 'expandedText' : 'expandedDone') }}</p>
         }
       </section>
     }
@@ -69,6 +75,10 @@ import { Icon } from './icon';
         width: auto;
         padding: 8px 12px;
       }
+      .calm,
+      .waiting {
+        display: none;
+      }
       ul {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -90,6 +100,10 @@ export class ExpansionCard {
   protected readonly store = inject(GameStore);
   protected readonly texts = inject(Texts);
 
+  protected readonly hallLevel = computed(
+    () => this.store.colony()?.buildings.find((b) => b.type === CITY_HALL)?.level ?? 1,
+  );
+
   protected readonly needs = computed(() => {
     const colony = this.store.colony();
     const goal = colony?.stats.expansion;
@@ -110,7 +124,13 @@ export class ExpansionCard {
     ];
   });
 
-  protected readonly advice = computed<TextKey>(() => {
+  protected readonly advice = computed(() => {
+    const missing = this.store.mostMissing()[0];
+    const type = missing && this.store.type(missing.type);
+    return this.texts.get(this.adviceKey(), { name: type ? this.texts.name(type) : '' });
+  });
+
+  private adviceKey(): TextKey {
     const colony = this.store.colony()!;
     const { stats } = colony;
     const goal = stats.expansion!;
@@ -121,12 +141,11 @@ export class ExpansionCard {
       const hall = colony.buildings.find((b) => b.type === CITY_HALL);
       return hall?.level === 1 ? 'adviceFullHall' : 'adviceFull';
     }
-    const unmet = [...stats.needs].sort((a, b) => b.moraleLoss - a.moraleLoss)[0];
-    if (unmet?.moraleLoss) return unmet.id === 'food_shopping' ? 'adviceFood' : 'adviceLeisure';
+    if (this.store.mostMissing().length) return 'adviceMissing';
     if (stats.morale < 50) return 'adviceMorale';
     if (!goal.colonistsMet && stats.arrivalsStatus === 'NO_HOUSING') return 'adviceHousing';
-    if (stats.miningIncome === 0) return 'adviceMoney';
+    if (stats.net <= 0) return 'adviceMoney';
     if (!goal.moraleMet) return 'adviceMorale';
     return 'adviceWait';
-  });
+  }
 }

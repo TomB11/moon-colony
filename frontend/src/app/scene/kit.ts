@@ -37,6 +37,8 @@ const FINISHES = {
   /** Grass laid out as one big disc; the pattern repeats across it. */
   lawn: surface({ pattern: wideGrass, roughness: 1 }),
   leaves: surface({ roughness: 0.85, side: THREE.DoubleSide }),
+  /** Clothes, skin and hair. */
+  cloth: surface({ roughness: 0.85 }),
   /** Window panes and water. */
   glass: surface({ roughness: 0.08, metalness: 0.35 }),
   solar: surface({ roughness: 0.22, metalness: 0.45 }),
@@ -89,11 +91,24 @@ export class ModelKit {
     const group = new THREE.Group();
     for (const [finish, parts] of this.parts) {
       const mesh = new THREE.Mesh(mergeGeometries(parts), FINISHES[finish]);
+      mesh.name = finish;
       mesh.castShadow = mesh.receiveShadow = true;
       group.add(mesh);
     }
     return group;
   }
+}
+
+/** One drawing of a model that can stand in many places; each layer is named after its material. */
+export function instanced(model: THREE.Group, most: number): THREE.InstancedMesh[] {
+  return (model.children as THREE.Mesh[]).map((part) => {
+    const layer = new THREE.InstancedMesh(part.geometry, part.material, most);
+    layer.name = part.name;
+    layer.castShadow = true;
+    layer.frustumCulled = false;
+    layer.count = 0;
+    return layer;
+  });
 }
 
 /** Gives every face a texture position by looking at it straight on, so patterns keep one size everywhere. */

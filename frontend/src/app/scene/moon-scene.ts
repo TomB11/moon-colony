@@ -1,14 +1,19 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PlacedBuilding, Plot } from '../game/model';
+import { ReachTint } from '../game/reach';
 import { Verdict } from '../game/verdict';
 import { BuildingModel, createBuilding } from './building-models';
-import { Colonists } from './colonists';
+import { Colonists, MOST_PEOPLE } from './colonists';
 import { Dome, PLOT_SIZE } from './dome';
 import { disposeModel, setPower } from './kit';
 import { Landing, Shot } from './landing';
 import { addLight } from './light';
 import { MOON_RADIUS, createMoon } from './moon';
+import { ReachMarks } from './reach-marks';
+import { StreetDetails } from './street-details';
+import { Crossings } from './streets';
+import { MOST_VEHICLES, Traffic } from './traffic';
 import { Sky } from './sky';
 
 const FIELD_OF_VIEW = 28;
@@ -57,12 +62,19 @@ export class MoonScene {
 
   private readonly sky = new Sky();
   private readonly dome = new Dome();
-  private readonly colonists = new Colonists();
+  private readonly details = new StreetDetails();
+  private readonly crossings = new Crossings();
+  private readonly colonists = new Colonists(this.crossings);
+  private readonly traffic = new Traffic(this.crossings);
   private readonly town = new THREE.Group();
   private readonly standing = new Map<string, Standing>();
   private readonly cursor = createCursor();
+  private readonly reach = new ReachMarks();
 
   private grid = 0;
+  private buildings: PlacedBuilding[] = [];
+  /** How fast people and vehicles move; nothing for a pause. */
+  private pace = 1;
   private zoom = 1;
   private landing: Landing | null = null;
   private menu = false;
@@ -81,7 +93,8 @@ export class MoonScene {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.castShadows(addLight(this.renderer, this.scene));
 
-    this.scene.add(this.sky.object, createMoon(), this.dome.object, this.colonists.object, this.town, this.cursor);
+    this.scene.add(this.sky.object, createMoon(), this.dome.object, this.colonists.object, this.traffic.object);
+    this.scene.add(this.details.object, this.town, this.reach.object, this.cursor);
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enablePan = false;
@@ -133,8 +146,21 @@ export class MoonScene {
         grewFrom: upgraded ? 0.7 : 0,
       });
     }
-    this.colonists.show(colonists, this.grid);
+    this.buildings = buildings;
+    this.details.show(buildings, this.grid);
+    this.colonists.show(colonists, buildings, this.narrow ? MOST_PEOPLE / 2 : MOST_PEOPLE);
+    this.traffic.show(buildings, this.narrow ? MOST_VEHICLES / 2 : MOST_VEHICLES);
     setPower(powered);
+  }
+
+  /** Life in the streets speeds up less than the days do, so it stays calm to watch. */
+  setPace(speed: number): void {
+    this.pace = speed && 1 + (speed - 1) * 0.2;
+  }
+
+  /** Small screens show fewer people and vehicles. */
+  private get narrow(): boolean {
+    return this.canvas.clientWidth < 760;
   }
 
   /** Takes the lower level of an upgraded building away at once, so the new one grows out of it. */
@@ -157,7 +183,9 @@ export class MoonScene {
       this.remove(s);
     }
     this.standing.clear();
-    this.colonists.show(0, grid);
+    this.colonists.show(0, [], 0);
+    this.traffic.show([], 0);
+    this.details.show([], grid);
     this.grid = 0;
     this.controls.enabled = false;
     setPower(true);
@@ -199,15 +227,38 @@ export class MoonScene {
   }
 
   growDome(to: number, done: () => void): void {
+    // The old edge of the town is no edge any more.
+    this.details.show(this.buildings, to);
     this.dome.grow(to, () => {
       this.grid = to;
       done();
     });
   }
 
+  /** Where the top of the building on a plot is on the canvas, in CSS pixels. Null when it cannot be seen. */
+  anchor(plot: Plot): { x: number; y: number } | null {
+    const standing = [...this.standing.values()].find(
+      (s) => !s.leaving && s.building.row === plot.row && s.building.col === plot.col,
+    );
+    if (!standing) {
+      return null;
+    }
+    const top = new THREE.Box3().setFromObject(standing.model.object).max.y;
+    const at = new THREE.Vector3(plot.col * PLOT_SIZE, top, plot.row * PLOT_SIZE).project(this.camera);
+    if (Math.abs(at.x) > 1 || Math.abs(at.y) > 1 || at.z > 1) {
+      return null;
+    }
+    return { x: ((at.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - at.y) / 2) * this.canvas.clientHeight };
+  }
+
   /** Colours the plots by how well they suit the chosen building; an empty list clears them. */
   tintPlots(plots: (Plot & { verdict: Verdict })[]): void {
     this.dome.tint(new Map(plots.map((p) => [`${p.row},${p.col}`, PLOT_TINTS[p.verdict]])));
+  }
+
+  /** Marks the plots a building helps or harms; an empty list clears them. */
+  showReach(plots: (Plot & { tint: ReachTint })[]): void {
+    this.reach.show(plots);
   }
 
   /** Marks a plot. With a blueprint, the building is shown standing there in outline colour. */
@@ -330,7 +381,7 @@ export class MoonScene {
   private makeRoom(delta: number): void {
     const { clientWidth: width, clientHeight: height } = this.canvas;
     const tall = height > width;
-    const wanted = this.menu ? (tall ? [0, -0.16] : [0.17, 0]) : [0, tall ? 0.1 : 0];
+    const wanted = this.menu ? (tall ? [0, -0.16] : [0.17, 0]) : [0, tall ? 0.17 : 0];
     const pace = this.calm ? 1 : 1 - Math.exp(-delta * 2.5);
     this.shift.lerp(new THREE.Vector2(...wanted), this.shiftSet ? pace : 1);
     this.shiftSet = true;
@@ -345,7 +396,9 @@ export class MoonScene {
     this.landing?.update(delta);
     this.dome.update(delta);
     this.updateTown(delta, this.calm ? 0 : time);
-    this.colonists.update(this.calm ? 0 : delta, this.calm ? 0 : time);
+    const walked = this.calm ? 0 : delta * this.pace;
+    this.colonists.update(walked);
+    this.traffic.update(walked);
     this.cursor.scale.setScalar(this.calm ? 1 : 1 + 0.025 * Math.sin(time * 5));
     this.makeRoom(delta);
     this.updateCamera();
@@ -452,7 +505,7 @@ export function drawPortraits(types: string[]): Record<string, string> {
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.normalBias = 0.01;
-  Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 30, far: 50 });
+  Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 30, far: 50 });
   renderer.shadowMap.enabled = true;
   const camera = new THREE.OrthographicCamera();
 

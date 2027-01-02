@@ -3,11 +3,14 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ModelKit, bar, box, cylinder } from './kit';
 import { CONCRETE_DARK, GOLD_FOIL, REGOLITH, REGOLITH_DARK, STEEL, STEEL_DARK, WHITE_PAINT } from './palette';
 import { EARTH_TURN } from './sky';
-import { craterProfile, regolith, seeded } from './textures';
+import { seeded } from './seeded';
+import { craterProfile, regolith } from './textures';
 
 /** The Moon is drawn much smaller than it is, so its curve and the sky fit in the picture. */
 export const MOON_RADIUS = 270;
 const LAND_RADIUS = 210;
+/** Nothing lies closer to the centre than this, so that the largest dome has room to grow. */
+export const CLEAR_GROUND = 16;
 
 interface Crater {
   x: number;
@@ -24,7 +27,8 @@ function craters(): Crater[] {
     const r = 0.8 + Math.pow(random(), 3) * (2 + distance * 0.07);
     const crater = { x: Math.cos(angle) * distance, z: Math.sin(angle) * distance, r };
     const clear =
-      distance - r * 1.6 > 10 && list.every((c) => Math.hypot(c.x - crater.x, c.z - crater.z) > (c.r + r) * 1.05);
+      distance - r * 1.6 > CLEAR_GROUND - 1.5 &&
+      list.every((c) => Math.hypot(c.x - crater.x, c.z - crater.z) > (c.r + r) * 1.05);
     if (clear) {
       list.push(crater);
     }
@@ -57,7 +61,7 @@ const MOUNTAINS = (() => {
 /** Ground height. Flat where the dome stands. */
 function ground(x: number, z: number): number {
   const distance = Math.hypot(x, z);
-  const wild = THREE.MathUtils.smoothstep(distance, 12, 45);
+  const wild = THREE.MathUtils.smoothstep(distance, CLEAR_GROUND - 1, 45);
   let height = -(distance * distance) / (2 * MOON_RADIUS) - 0.12;
   height += wild * (Math.sin(x * 0.11 + 1.3) * Math.cos(z * 0.09) * 0.9 + Math.sin(x * 0.043 - z * 0.05) * 1.1);
   for (const c of CRATERS) {
@@ -144,7 +148,7 @@ function createRocks(): THREE.Object3D {
   const kit = new ModelKit();
   for (let i = 0; i < 260; i++) {
     const angle = random() * Math.PI * 2;
-    const distance = 12.5 + Math.pow(random(), 1.5) * 55;
+    const distance = CLEAR_GROUND + Math.pow(random(), 1.5) * 55;
     const size = 0.05 + Math.pow(random(), 5) * 1.1;
     const x = Math.cos(angle) * distance;
     const z = Math.sin(angle) * distance;
@@ -205,7 +209,8 @@ function createRover(): THREE.Object3D {
     }
   }
   const rover = kit.build();
-  rover.position.set(13, ground(13, -7), -7);
+  const [x, z] = [16.7, -9];
+  rover.position.set(x, ground(x, z), z);
   rover.rotation.y = -0.5;
   return rover;
 }

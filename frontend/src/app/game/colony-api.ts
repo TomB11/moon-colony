@@ -40,8 +40,14 @@ export class ColonyApi {
     return firstValueFrom(this.http.delete<Colony>(`/api/colonies/${id}/buildings/${plot.row}/${plot.col}`));
   }
 
-  expand(id: string): Promise<Colony> {
-    return this.post(`/api/colonies/${id}/expansion`);
+  /** The present size says which expansion is meant, so a repeated click does not buy two. */
+  expand(id: string, fromGrid: number): Promise<Colony> {
+    return this.post(`/api/colonies/${id}/expansion`, { fromGrid });
+  }
+
+  /** Remembers that the player has seen the end of the level. */
+  finishSeen(id: string): Promise<Colony> {
+    return this.post(`/api/colonies/${id}/finish-seen`);
   }
 
   private post(url: string, body: object = {}): Promise<Colony> {

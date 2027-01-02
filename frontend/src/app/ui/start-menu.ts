@@ -1,14 +1,22 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { GameStore } from '../game/game-store';
 import { Texts } from '../game/texts';
+import { Stars } from './stars';
 
 /** The first screen: continue the saved colony or start a new game. */
 @Component({
   selector: 'mc-start-menu',
+  imports: [Stars],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main>
       <h1>Moon Colony</h1>
+      <p class="level">
+        {{ texts.get('levelName') }}
+        @if (store.colony()?.finish; as finish) {
+          <mc-stars [count]="finish.stars" [of]="3" />
+        }
+      </p>
       <p class="tagline">{{ texts.get('tagline') }}</p>
       @if (sure()) {
         <div class="caption ask" role="alertdialog" [attr.aria-label]="texts.get('newGame')">
@@ -60,6 +68,11 @@ import { Texts } from '../game/texts';
       font-weight: 600;
       line-height: 0.95;
       white-space: nowrap;
+    }
+    .level {
+      color: var(--accent);
+      font-size: 22px;
+      font-weight: 600;
     }
     .tagline {
       margin-bottom: 18px;

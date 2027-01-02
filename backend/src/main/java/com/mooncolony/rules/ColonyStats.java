@@ -1,23 +1,33 @@
 package com.mooncolony.rules;
 
-import java.util.List;
+import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-/** Figures calculated from a colony, never stored. */
+/**
+ * Figures calculated from a colony, never stored. {@code income} is what buildings earn and {@code upkeep} what they
+ * cost. {@code moneyLastsDays} is null unless the colony loses money.
+ */
 public record ColonyStats(
         Supply electricity,
         Supply water,
         double morale,
-        MoraleParts moraleParts,
-        List<Need> needs,
-        double earthIncome,
-        double miningIncome,
+        Homes homes,
+        double income,
+        double upkeep,
+        Integer moneyLastsDays,
+        boolean unpaid,
         int housing,
         boolean shortage,
         int arrivalsPerDay,
         ArrivalsStatus arrivalsStatus,
         ExpansionStatus expansion) {
+
+    /** What is left of the income, or missing, each day. */
+    @JsonProperty
+    public double net() {
+        return income - upkeep;
+    }
 
     public record Supply(double produced, double used) {
 
@@ -27,17 +37,8 @@ public record ColonyStats(
         }
     }
 
-    /** What morale is made of. The sum can pass 0 and 100, morale itself cannot. */
-    public record MoraleParts(double base, double buildings, double surroundings, double needs, double expectations,
-                              double shortage) {
-
-        double sum() {
-            return base + buildings + surroundings + needs + expectations + shortage;
-        }
-    }
-
-    /** {@code moraleLoss} is zero or more; the colonists ask for it once there are {@code startsAt} of them. */
-    public record Need(String id, int startsAt, int served, int moraleLoss) {}
+    /** {@code missing} says, for each building that homes ask for in vain, how many of them do. */
+    public record Homes(int total, int satisfied, Map<String, Integer> missing) {}
 
     public enum ArrivalsStatus { ARRIVING, LEAVING, SHORTAGE, LOW_MORALE, NO_HOUSING }
 
@@ -49,10 +50,5 @@ public record ColonyStats(
         public boolean ready() {
             return colonistsMet && moraleMet && basicNeedsMet && costMet;
         }
-    }
-
-    @JsonProperty
-    public double income() {
-        return earthIncome + miningIncome;
     }
 }

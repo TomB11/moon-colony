@@ -17,5 +17,6 @@ spring:
 # What the current version of the game offers out of the full balance file.
 moon:
   release:
-    max-grid: 7
+    max-grid: 9
     max-building-unlock: 5
+    extra-buildings: [school, small_office, office_tower, company_hq]

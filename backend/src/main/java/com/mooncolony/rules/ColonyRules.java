@@ -3,10 +3,15 @@ package com.mooncolony.rules;
 import static com.mooncolony.rules.Balance.CITY_HALL;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.ToDoubleFunction;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -15,54 +20,64 @@ import com.mooncolony.rules.Balance.Expansion;
 import com.mooncolony.rules.Colony.PlacedBuilding;
 import com.mooncolony.rules.ColonyStats.ArrivalsStatus;
 import com.mooncolony.rules.ColonyStats.ExpansionStatus;
-import com.mooncolony.rules.ColonyStats.MoraleParts;
-import com.mooncolony.rules.ColonyStats.Need;
+import com.mooncolony.rules.ColonyStats.Homes;
 import com.mooncolony.rules.ColonyStats.Supply;
+import com.mooncolony.rules.Missions.MissionStatus;
 import com.mooncolony.rules.Previews.Condition;
 import com.mooncolony.rules.Previews.ConditionKind;
+import com.mooncolony.rules.Previews.NeighbourChange;
 import com.mooncolony.rules.Previews.PlotPreview;
 import com.mooncolony.rules.Previews.UpgradePreview;
 import com.mooncolony.rules.RuleViolation.Code;
+import com.mooncolony.rules.Town.HomeMood;
+import com.mooncolony.rules.Town.Stars;
 
 /** The rules of the game. Each action takes a colony and returns the changed one. */
 public class ColonyRules {
 
-    private static final String SOLAR_PLANT = "solar_plant";
-
     private final Balance balance;
     private final ReleaseLimits limits;
+    private final Missions missions;
+    private final Map<String, BuildingType> types;
 
     public ColonyRules(Balance balance, ReleaseLimits limits) {
         this.balance = balance;
         this.limits = limits;
+        this.missions = new Missions(balance, this::stats);
+        this.types = balance.buildings().stream().collect(Collectors.toMap(BuildingType::id, t -> t));
     }
 
     /** Buildings that the player can choose from in this version, City Hall included. */
     public List<BuildingType> availableBuildings() {
-        return balance.buildings().stream().filter(b -> b.unlock() <= limits.maxBuildingUnlock()).toList();
+        return balance.buildings().stream().filter(limits::offers).toList();
     }
 
     public Colony newColony(UUID id) {
         var start = balance.start();
-        return new Colony(id, 0, start.money(), start.colonists(), start.grid(), 0, 0,
-                List.of(new PlacedBuilding(CITY_HALL, 0, 0)));
+        return new Colony(id, 0, start.money(), start.colonists(), start.grid(), 0, 0, 0,
+                false, List.of(new PlacedBuilding(CITY_HALL, 0, 0)));
     }
 
-    /** Order matters: income, shortage check, shortage penalty, then colonists. */
+    /**
+     * Order matters: income and upkeep, shortage check, penalty, colonists, missions, then the emergency delivery. A day
+     * without money for the upkeep is as bad for morale as a shortage; both at once count as one.
+     */
     public Colony advanceDay(Colony colony) {
         var before = stats(colony);
         var shortage = balance.shortage();
 
-        double penalty = before.shortage()
+        boolean bad = before.shortage() || before.unpaid();
+        double penalty = bad
                 ? Math.max(shortage.moraleFloor(), colony.shortagePenalty() + shortage.moralePerDay())
                 : Math.min(0, colony.shortagePenalty() + shortage.recoveryPerDay());
-        int calmDays = before.shortage() ? 0 : colony.daysWithoutShortage() + 1;
+        int calmDays = bad ? 0 : colony.daysWithoutShortage() + 1;
 
-        var changed = new Colony(colony.id(), colony.day() + 1, colony.money() + before.income(), colony.colonists(),
-                colony.grid(), penalty, calmDays, colony.buildings());
+        var changed = colony.nextDay(Math.max(0, colony.money() + before.net()), penalty, calmDays);
         int arrivals = stats(changed).arrivalsPerDay();
-        return new Colony(changed.id(), changed.day(), changed.money(), changed.colonists() + arrivals,
-                changed.grid(), changed.shortagePenalty(), changed.daysWithoutShortage(), changed.buildings());
+        var next = missions.settle(missions.judgeDay(changed.withColonists(changed.colonists() + arrivals)));
+        var emergency = balance.emergency();
+        boolean stuck = before.net() <= 0 && next.money() < emergency.moneyBelow();
+        return stuck && !next.emergencyUsed() ? next.withEmergency(emergency.amount()) : next;
     }
 
     public Colony build(Colony colony, String typeId, int row, int col) {
@@ -70,70 +85,147 @@ public class ColonyRules {
         if (typeId.equals(CITY_HALL)) {
             throw new RuleViolation(Code.CITY_HALL_FIXED);
         }
-        if (type.unlock() > Math.min(colony.grid(), limits.maxBuildingUnlock())) {
+        if (type.unlock() > colony.grid() || !limits.offers(type)) {
             throw new RuleViolation(Code.BUILDING_LOCKED);
         }
         if (type.requiresBuilding() != null && !has(colony, type.requiresBuilding())) {
             throw new RuleViolation(Code.REQUIRES_BUILDING);
         }
-        var refusal = preview(colony, type, row, col).refusal();
+        var refusal = survey(colony).preview(type, row, col).refusal();
         if (refusal != null) {
             throw new RuleViolation(refusal);
         }
         if (type.cost() > colony.money()) {
             throw new RuleViolation(Code.NOT_ENOUGH_MONEY);
         }
-        return with(colony, colony.money() - type.cost(), colony.grid(), withNew(colony, typeId, row, col));
+        return missions.settle(
+                with(colony, colony.money() - type.cost(), colony.grid(), withNew(colony, typeId, row, col)));
+    }
+
+    /** The current mission, or null when all are done. */
+    public MissionStatus mission(Colony colony) {
+        return missions.status(colony);
     }
 
     /** What the building would do on each plot under the dome. Says nothing about money. */
     public List<PlotPreview> previewPlots(Colony colony, String typeId) {
         var type = type(typeId).orElseThrow(() -> new RuleViolation(Code.UNKNOWN_BUILDING));
         int reach = colony.grid() / 2;
+        var survey = survey(colony);
         return IntStream.rangeClosed(-reach, reach).boxed()
                 .flatMap(row -> IntStream.rangeClosed(-reach, reach)
-                        .mapToObj(col -> preview(colony, type, row, col)))
+                        .mapToObj(col -> survey.preview(type, row, col)))
                 .toList();
     }
 
-    private PlotPreview preview(Colony colony, BuildingType type, int row, int col) {
-        int reach = colony.grid() / 2;
-        if (row < -reach || row > reach || col < -reach || col > reach) {
-            return new PlotPreview(row, col, Code.OUTSIDE_DOME, null, null);
+    /** One colony as it is now, to ask about many of its buildings without working everything out each time. */
+    public class Survey {
+
+        private final Colony colony;
+        private final Town town;
+        private final Effect totals;
+
+        private Survey(Colony colony) {
+            this.colony = colony;
+            this.town = town(colony);
+            this.totals = totals(colony, town);
         }
-        if (buildingAt(colony, row, col).isPresent()) {
-            return new PlotPreview(row, col, Code.PLOT_TAKEN, null, null);
+
+        /** Null when the building is not a home. */
+        public HomeMood mood(PlacedBuilding placed) {
+            return town.mood(placed);
         }
-        var inTheWay = neighbours(colony, row, col)
-                .filter(n -> balance.placementBans().stream().anyMatch(ban -> ban.separates(type, n)))
-                .findFirst();
-        if (inTheWay.isPresent()) {
-            return new PlotPreview(row, col, Code.TOO_CLOSE, inTheWay.get().id(), null);
+
+        /** Null when the building has no stars. */
+        public Stars stars(PlacedBuilding placed) {
+            return town.stars(placed);
         }
-        var built = with(colony, colony.money(), colony.grid(), withNew(colony, type.id(), row, col));
-        return new PlotPreview(row, col, null, null, totals(built).minus(totals(colony)));
+
+        /** What a standing building does for the colony: the difference to a colony without it. */
+        public Effect contribution(PlacedBuilding placed) {
+            var without = colony.withBuildings(colony.buildings().stream().filter(b -> !b.equals(placed)).toList());
+            return totals.minus(totals(without, town(without)));
+        }
+
+        /** Null when the building is at its top level. */
+        public UpgradePreview previewUpgrade(PlacedBuilding placed) {
+            if (placed.level() >= balance.upgrades().maxLevel()) {
+                return null;
+            }
+            double cost = type(placed.type()).orElseThrow().upgradeCosts().get(placed.level() - 1);
+            var upgraded = colony.withBuildings(withUpgraded(colony, placed));
+            var after = town(upgraded);
+            return new UpgradePreview(cost, conditions(colony, town, placed), totals(upgraded, after).minus(totals),
+                    after.mood(buildingAt(upgraded, placed.row(), placed.col()).orElseThrow()),
+                    changes(colony, town, upgraded, after));
+        }
+
+        private PlotPreview preview(BuildingType type, int row, int col) {
+            int reach = colony.grid() / 2;
+            if (row < -reach || row > reach || col < -reach || col > reach) {
+                return PlotPreview.refused(row, col, Code.OUTSIDE_DOME, null);
+            }
+            if (buildingAt(colony, row, col).isPresent()) {
+                return PlotPreview.refused(row, col, Code.PLOT_TAKEN, null);
+            }
+            var inTheWay = town.around(row, col).map(b -> type(b.type()).orElseThrow())
+                    .filter(n -> balance.placementBans().stream().anyMatch(ban -> ban.separates(type, n)))
+                    .findFirst();
+            if (inTheWay.isPresent()) {
+                return PlotPreview.refused(row, col, Code.TOO_CLOSE, inTheWay.get().id());
+            }
+            var built = colony.withBuildings(withNew(colony, type.id(), row, col));
+            var after = town(built);
+            var placed = buildingAt(built, row, col).orElseThrow();
+            return new PlotPreview(row, col, null, null, totals(built, after).minus(totals), after.mood(placed),
+                    after.stars(placed), changes(colony, town, built, after));
+        }
+    }
+
+    public Survey survey(Colony colony) {
+        return new Survey(colony);
+    }
+
+    /** Null when the building is not a home. */
+    public HomeMood mood(Colony colony, PlacedBuilding placed) {
+        return town(colony).mood(placed);
+    }
+
+    /** Null when the building has no stars. */
+    public Stars stars(Colony colony, PlacedBuilding placed) {
+        return town(colony).stars(placed);
+    }
+
+    /** Buildings that stand unchanged in both colonies but feel the difference. */
+    private List<NeighbourChange> changes(Colony before, Town townBefore, Colony after, Town townAfter) {
+        return before.buildings().stream().filter(new HashSet<>(after.buildings())::contains).flatMap(b -> {
+            var mood = townBefore.mood(b);
+            var stars = townBefore.stars(b);
+            var change = new NeighbourChange(b.type(), b.row(), b.col(),
+                    mood == null ? null : (Double) mood.morale(),
+                    mood == null ? null : (Double) townAfter.mood(b).morale(),
+                    stars == null ? null : (Integer) stars.count(),
+                    stars == null ? null : (Integer) townAfter.stars(b).count());
+            return Objects.equals(change.moraleFrom(), change.moraleTo())
+                    && Objects.equals(change.starsFrom(), change.starsTo()) ? Stream.empty() : Stream.of(change);
+        }).toList();
     }
 
     /** What a standing building does for the colony: the difference to a colony without it. */
     public Effect contribution(Colony colony, PlacedBuilding placed) {
-        var without = colony.buildings().stream().filter(b -> !b.equals(placed)).toList();
-        return totals(colony).minus(totals(with(colony, colony.money(), colony.grid(), without)));
+        return survey(colony).contribution(placed);
     }
 
     /** Null when the building is at its top level. */
     public UpgradePreview previewUpgrade(Colony colony, PlacedBuilding placed) {
-        if (placed.level() >= balance.upgrades().maxLevel()) {
-            return null;
-        }
-        double cost = type(placed.type()).orElseThrow().upgradeCosts().get(placed.level() - 1);
-        var upgraded = with(colony, colony.money(), colony.grid(), withUpgraded(colony, placed));
-        return new UpgradePreview(cost, conditions(colony, placed), totals(upgraded).minus(totals(colony)));
+        return survey(colony).previewUpgrade(placed);
     }
 
-    private List<Condition> conditions(Colony colony, PlacedBuilding placed) {
+    private List<Condition> conditions(Colony colony, Town town, PlacedBuilding placed) {
         var type = type(placed.type()).orElseThrow();
         int level = placed.level() + 1;
-        var rule = balance.upgradeConditions().of(type, level);
+        var stars = town.stars(placed);
+        var rule = balance.upgradeConditions().of(type, stars != null, level);
         var all = new ArrayList<Condition>();
         if (!placed.type().equals(CITY_HALL)) {
             int hall = colony.buildings().stream().filter(b -> b.type().equals(CITY_HALL))
@@ -148,14 +240,13 @@ public class ColonyRules {
             all.add(atLeast(ConditionKind.COLONISTS, rule.colonists(), colony.colonists()));
         }
         if (rule.morale() != null) {
-            all.add(atLeast(ConditionKind.MORALE, rule.morale(), stats(colony).morale()));
+            all.add(atLeast(ConditionKind.MORALE, rule.morale(), town.morale()));
         }
-        var around = neighbours(colony, placed.row(), placed.col()).map(BuildingType::category).toList();
-        if (rule.besideAny() != null) {
-            all.add(beside(rule.besideAny(), around));
+        if (rule.homeMorale() != null) {
+            all.add(atLeast(ConditionKind.HOME_MORALE, rule.homeMorale(), town.mood(placed).morale()));
         }
-        if (rule.besideAll() != null) {
-            rule.besideAll().forEach(category -> all.add(beside(List.of(category), around)));
+        if (rule.stars() != null) {
+            all.add(atLeast(ConditionKind.STARS, rule.stars(), stars.count()));
         }
         if (rule.hasBuilding() != null) {
             boolean later = availableBuildings().stream().noneMatch(b -> b.id().equals(rule.hasBuilding()));
@@ -167,11 +258,6 @@ public class ColonyRules {
 
     private static Condition atLeast(ConditionKind kind, double need, double have) {
         return new Condition(kind, need, have, List.of(), have >= need, false);
-    }
-
-    private static Condition beside(List<String> categories, List<String> around) {
-        return new Condition(ConditionKind.BESIDE, 0, 0, categories, categories.stream().anyMatch(around::contains),
-                false);
     }
 
     /** Raises a building one level on its own plot. City Hall can be upgraded too. */
@@ -187,7 +273,8 @@ public class ColonyRules {
         if (next.cost() > colony.money()) {
             throw new RuleViolation(Code.NOT_ENOUGH_MONEY);
         }
-        return with(colony, colony.money() - next.cost(), colony.grid(), withUpgraded(colony, placed));
+        return missions.settle(
+                with(colony, colony.money() - next.cost(), colony.grid(), withUpgraded(colony, placed)));
     }
 
     /** Returns a share of everything spent on the building, upgrades included. */
@@ -200,7 +287,8 @@ public class ColonyRules {
         double spent = type.cost()
                 + type.upgradeCosts().stream().limit(placed.level() - 1).mapToDouble(Double::doubleValue).sum();
         var buildings = colony.buildings().stream().filter(b -> !b.isAt(row, col)).toList();
-        return with(colony, colony.money() + spent * balance.demolishRefund(), colony.grid(), buildings);
+        return missions.settle(
+                with(colony, colony.money() + spent * balance.demolishRefund(), colony.grid(), buildings));
     }
 
     public Colony expand(Colony colony) {
@@ -208,26 +296,25 @@ public class ColonyRules {
         if (next == null || !next.ready()) {
             throw new RuleViolation(Code.EXPANSION_NOT_READY);
         }
-        return with(colony, colony.money() - next.cost(), next.to(), colony.buildings());
+        return missions.settle(with(colony, colony.money() - next.cost(), next.to(), colony.buildings()));
     }
 
     public ColonyStats stats(Colony colony) {
-        var around = surroundings(colony);
-        var electricity = supply(colony, BuildingType::electricity, around.dustOnSolar(), 0);
+        var town = town(colony);
+        var electricity = supply(colony, BuildingType::electricity, town.dustOnSolar(), 0);
         var water = supply(colony, BuildingType::water, 0, colony.colonists() * balance.waterPerColonist());
         boolean shortage = electricity.balance() < 0 || water.balance() < 0;
 
-        var needs = needs(colony);
-        var parts = moraleParts(colony, around, needs);
-        double morale = Math.clamp(parts.sum(), 0, 100);
-        double earth = balance.earthSupport().perDay()
-                + balance.earthSupport().perColonistPerDay() * colony.colonists();
-        double mining = around.income() * (shortage ? balance.shortage().miningIncomeFactor() : 1);
+        double morale = town.morale();
+        double income = town.income() * (shortage ? balance.shortage().incomeFactor() : 1);
+        double upkeep = sum(colony, BuildingType::upkeep);
+        double net = income - upkeep;
         int housing = (int) sum(colony, BuildingType::housing);
 
         int arrivals = arrivals(colony.colonists(), housing, morale, shortage);
-        return new ColonyStats(electricity, water, morale, parts, needs, earth, mining, housing, shortage, arrivals,
-                arrivalsStatus(arrivals, morale, shortage), expansionStatus(colony, morale));
+        return new ColonyStats(electricity, water, morale, homes(colony, town), income, upkeep,
+                net < 0 ? (Integer) (int) Math.floor(colony.money() / -net) : null, colony.money() + net < 0, housing,
+                shortage, arrivals, arrivalsStatus(arrivals, morale, shortage), expansionStatus(colony, morale));
     }
 
     /** How many colonists come in a day; negative when they leave. */
@@ -272,75 +359,18 @@ public class ColonyRules {
                 .orElse(null);
     }
 
-    /** Income from mines and everything that depends on which buildings are neighbours. */
-    private record Surroundings(double income, double industryTogether, double homesNearTown,
-                                double homesNearIndustry, double dustOnSolar) {}
-
-    private Surroundings surroundings(Colony colony) {
-        var rule = balance.neighbours();
-        double plain = 0;
-        double withBonus = 0;
-        double nearTown = 0;
-        double nearIndustry = 0;
-        double dust = 0;
-        for (var b : colony.buildings()) {
-            var type = type(b.type()).orElseThrow();
-            var around = neighbours(colony, b.row(), b.col()).map(BuildingType::category).toList();
-            long industry = around.stream().filter("industry"::equals).count();
-            if (type.income() != 0) {
-                double income = type.income() * multiplier(b);
-                plain += income;
-                withBonus += income * (1 + Math.min(rule.industryIncomeBonusMax(),
-                        rule.industryIncomeBonusPerIndustryNeighbour() * industry));
-            }
-            if (type.category().equals("housing")) {
-                nearTown += around.contains("services") || around.contains("leisure")
-                        ? rule.homeBesideServiceOrLeisureMorale() : 0;
-                nearIndustry += industry > 0 ? rule.homeBesideIndustryMorale() : 0;
-            }
-            if (type.id().equals(SOLAR_PLANT) && industry > 0) {
-                dust -= rule.solarElectricityLossBesideIndustryPerLevel() * b.level();
-            }
-        }
-        // The small addition keeps sums such as 21.999999 from losing a whole coin.
-        double income = Math.floor(withBonus + 1e-9);
-        return new Surroundings(income, income - plain, nearTown, nearIndustry, dust);
+    private Homes homes(Colony colony, Town town) {
+        var moods = colony.buildings().stream().map(town::mood).filter(Objects::nonNull).toList();
+        var missing = new TreeMap<String, Integer>();
+        moods.forEach(m -> m.missing().forEach(want -> missing.merge(want, 1, Integer::sum)));
+        return new Homes(moods.size(), (int) moods.stream().filter(m -> m.missing().isEmpty()).count(), missing);
     }
 
-    /** Needs that no building of this version can serve are left out. */
-    private List<Need> needs(Colony colony) {
-        int colonists = colony.colonists();
-        return balance.needs().startsAt().entrySet().stream()
-                .filter(e -> availableBuildings().stream().anyMatch(b -> serves(b, e.getKey())))
-                .map(e -> {
-                    int served = (int) sum(colony, b -> serves(b, e.getKey()) ? b.serves().colonists() : 0);
-                    int loss = colonists < e.getValue() ? 0 : (int) Math.ceil(
-                            (double) balance.needs().maxMoraleLoss() * Math.max(0, colonists - served) / colonists);
-                    return new Need(e.getKey(), e.getValue(), served, loss);
-                })
-                .toList();
-    }
-
-    private static boolean serves(BuildingType type, String need) {
-        return type.serves() != null && type.serves().need().equals(need);
-    }
-
-    private MoraleParts moraleParts(Colony colony, Surroundings around, List<Need> needs) {
-        var expect = balance.expectations();
-        int crowd = Math.max(0, colony.colonists() - expect.startsAbove()) / expect.colonistsPerMoralePoint();
-        return new MoraleParts(balance.start().moraleBase(), sum(colony, BuildingType::morale),
-                around.homesNearTown() + around.homesNearIndustry(),
-                0 - needs.stream().mapToInt(Need::moraleLoss).sum(), 0 - crowd, colony.shortagePenalty());
-    }
-
-    /** The figures that a change is measured by, before any shortage and without the limits of morale. */
-    private Effect totals(Colony colony) {
-        var around = surroundings(colony);
-        var parts = moraleParts(colony, around, needs(colony));
-        return new Effect(around.income(), sum(colony, BuildingType::housing),
-                sum(colony, BuildingType::electricity) + around.dustOnSolar(), sum(colony, BuildingType::water),
-                parts.sum(), around.homesNearTown(), around.homesNearIndustry(), around.industryTogether(),
-                around.dustOnSolar(), parts.needs());
+    /** The figures that a change is measured by, before any shortage. */
+    private Effect totals(Colony colony, Town town) {
+        return new Effect(town.income(), 0 - sum(colony, BuildingType::upkeep), sum(colony, BuildingType::housing),
+                sum(colony, BuildingType::electricity) + town.dustOnSolar(), sum(colony, BuildingType::water),
+                town.morale(), town.industryTogether(), town.dustOnSolar());
     }
 
     private Supply supply(Colony colony, ToDoubleFunction<BuildingType> amount, double lost, double alsoUsed) {
@@ -359,11 +389,8 @@ public class ColonyRules {
         return balance.upgrades().multiplier().get(b.level() - 1);
     }
 
-    /** Buildings on the eight plots around this one. */
-    private Stream<BuildingType> neighbours(Colony colony, int row, int col) {
-        return colony.buildings().stream()
-                .filter(b -> !b.isAt(row, col) && Math.abs(b.row() - row) <= 1 && Math.abs(b.col() - col) <= 1)
-                .map(b -> type(b.type()).orElseThrow());
+    private Town town(Colony colony) {
+        return new Town(balance, colony);
     }
 
     private static boolean has(Colony colony, String typeId) {
@@ -380,7 +407,7 @@ public class ColonyRules {
     }
 
     private Optional<BuildingType> type(String id) {
-        return balance.building(id);
+        return Optional.ofNullable(types.get(id));
     }
 
     private static Optional<PlacedBuilding> buildingAt(Colony colony, int row, int col) {
@@ -388,7 +415,6 @@ public class ColonyRules {
     }
 
     private static Colony with(Colony c, double money, int grid, List<PlacedBuilding> buildings) {
-        return new Colony(c.id(), c.day(), money, c.colonists(), grid, c.shortagePenalty(), c.daysWithoutShortage(),
-                buildings);
+        return c.with(money, grid, buildings);
     }
 }

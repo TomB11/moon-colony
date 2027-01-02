@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ModelKit, ball, box, cylinder } from './kit';
 import { BARK, BLACK, CONCRETE, LAMPLIGHT, LEAF, LEAF_LIGHT, STEEL, STEEL_DARK, WHITE_PAINT, WOOD } from './palette';
-import { seeded } from './textures';
+import { seeded } from './seeded';
 
 /** Parts that many buildings share: windows, roofs, trees and street furniture. */
 

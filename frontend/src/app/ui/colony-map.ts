@@ -16,10 +16,12 @@ import { Plot, buildingAt, samePlot } from '../game/model';
 import { verdict } from '../game/verdict';
 import { Texts } from '../game/texts';
 import { MoonScene } from '../scene/moon-scene';
+import { HomeBubble } from './home-bubble';
 
 /** The 3D colony. Passes the state to the scene, and clicks and keys back to the game. */
 @Component({
   selector: 'mc-colony-map',
+  imports: [HomeBubble],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (broken()) {
@@ -33,6 +35,7 @@ import { MoonScene } from '../scene/moon-scene';
       [class.building]="store.blueprint()"
       (keydown)="key($event)"
     ></canvas>
+    <mc-home-bubble [anchor]="anchor" />
     <span class="visually-hidden" aria-live="polite">{{ spoken() }}</span>
   `,
   styles: `
@@ -75,6 +78,7 @@ export class ColonyMap {
 
   protected readonly broken = signal(false);
   private readonly scene = signal<MoonScene | null>(null);
+  protected readonly anchor = (plot: Plot) => this.scene()?.anchor(plot) ?? null;
   private readonly keyboardUsed = signal(false);
 
   protected readonly spoken = computed(() => {
@@ -131,6 +135,8 @@ export class ColonyMap {
       this.scene()?.showCursor(plot, blueprint?.id ?? null, allowed);
     });
     effect(() => this.scene()?.tintPlots(this.store.plotPreviews().map((p) => ({ ...p, verdict: verdict(p) }))));
+    effect(() => this.scene()?.setPace(this.store.menu() ? 1 : this.store.levelEnd() ? 0 : this.store.speed()));
+    effect(() => this.scene()?.showReach(this.store.reach()));
     effect(() => {
       const scene = this.scene();
       if (!this.store.landing()) {

@@ -43,6 +43,7 @@ import {
   WHITE_PAINT,
   WOOD,
 } from './palette';
+import { companyHq, officeTower, school, smallOffice } from './office-models';
 
 export interface BuildingModel {
   object: THREE.Group;
@@ -62,6 +63,10 @@ const MODELS: Record<string, (level: number) => BuildingModel> = {
   restaurant,
   park,
   regolith_mine: regolithMine,
+  school,
+  small_office: smallOffice,
+  office_tower: officeTower,
+  company_hq: companyHq,
 };
 
 /** Higher levels stay on their plot and grow upwards. A lit sign at the kerb tells the level at a glance. */

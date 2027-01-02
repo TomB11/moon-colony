@@ -1,130 +1,195 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PLOT_SIZE, STREET_DEPTH } from './dome';
-import { ball, cylinder, material } from './kit';
-import { seeded } from './textures';
+import { STREET_DEPTH } from './dome';
+import { material } from './kit';
+import {
+  ARM_SIDE,
+  HIP,
+  KNEE,
+  LEG_SIDE,
+  NECK,
+  SHOULDER,
+  hand,
+  head,
+  helmet,
+  jacket,
+  longHair,
+  shin,
+  shortHair,
+  sleeve,
+  suit,
+  thigh,
+  tiedHair,
+  workwear,
+} from './people-models';
+import { seeded } from './seeded';
+import { Crossings, Standing } from './streets';
+import { Person, Strolls } from './strolls';
 
-const MOST_SHOWN = 48;
-const SPEED = 0.34;
-const COATS = [0x3f5f7d, 0x8c3b32, 0xd8d2c4, 0x4d6b4a, 0xb98a3a, 0x59606b, 0x7d5a78, 0x2f3b4c];
+/** The most people that are ever shown. */
+export const MOST_PEOPLE = 60;
+/** The pavement is this much higher than the street. */
+export const PAVEMENT_HEIGHT = 0.012;
+/** The way covered by two steps. It fits the swing of the legs, so feet do not slide. */
+const STRIDE = 0.19;
+const SWING = 0.5;
 
-interface Walker {
-  /** Street corners between plots, counted in half plots from the centre. */
-  from: [number, number];
-  to: [number, number];
-  progress: number;
-  phase: number;
+const SKIN = [0xf0c8a8, 0xd9a47e, 0x8d5a3c, 0xe8b894, 0x5f3b28, 0xb97f57];
+const HAIR = [0x2a1d16, 0x6b4226, 0x14110f, 0xb98b4e, 0x8c3f1f, 0x9a9691];
+const JACKETS = [0x3f6f9c, 0xb8463a, 0xe5dcc8, 0x4f7d56, 0xd59a3a, 0x6d5f94, 0x3b4654, 0xc9788a];
+const TROUSERS = [0x3a4a66, 0x2f3238, 0x8a7a5e, 0x4b4f55];
+const SUITS = [0x2b3442, 0x4a4d55, 0x3c3330];
+
+interface Look {
+  skin: THREE.Color;
+  hair: THREE.Color;
+  top: THREE.Color;
+  trousers: THREE.Color;
+  style: 'shortHair' | 'longHair' | 'tiedHair';
+  height: number;
 }
 
-/** The people of the colony, who walk the streets between the plots. */
+type Layer = keyof ReturnType<typeof shapes>;
+const shapes = () => ({
+  jacket: jacket(),
+  workwear: workwear(),
+  suit: suit(),
+  thigh: thigh(),
+  shin: shin(),
+  sleeve: sleeve(),
+  hand: hand(),
+  head: head(),
+  shortHair: shortHair(),
+  longHair: longHair(),
+  tiedHair: tiedHair(),
+  helmet: helmet(),
+});
+const WHITE = new THREE.Color(1, 1, 1);
+const SHIRT = new THREE.Color(0x39506b);
+
+/** The people of the colony. Each of them is drawn from the same few body parts. */
 export class Colonists {
   readonly object = new THREE.Group();
-  private readonly layers: THREE.InstancedMesh[];
+  private readonly strolls: Strolls;
+  private readonly layers = {} as Record<Layer, THREE.InstancedMesh>;
+  private readonly looks = new WeakMap<Person, Look>();
   private readonly random = seeded(31);
-  private readonly walkers: Walker[] = [];
-  private grid = 5;
 
-  constructor() {
-    this.layers = [coat(), person()].map((shape) => new THREE.InstancedMesh(shape, material('plaster'), MOST_SHOWN));
-    for (const layer of this.layers) {
+  constructor(crossings: Crossings) {
+    this.strolls = new Strolls(crossings, seeded(57));
+    for (const [name, shape] of Object.entries(shapes())) {
+      const pair = ['thigh', 'shin', 'sleeve', 'hand'].includes(name);
+      const layer = new THREE.InstancedMesh(shape, material('cloth'), MOST_PEOPLE * (pair ? 2 : 1));
       layer.castShadow = true;
       layer.frustumCulled = false;
       layer.count = 0;
+      layer.setColorAt(0, WHITE);
+      this.layers[name as Layer] = layer;
+      this.object.add(layer);
     }
-    for (let i = 0; i < MOST_SHOWN; i++) {
-      this.layers[0].setColorAt(i, new THREE.Color(COATS[i % COATS.length]));
-    }
-    this.object.add(...this.layers);
   }
 
-  show(count: number, grid: number): void {
-    this.grid = grid;
-    const wanted = Math.min(count, MOST_SHOWN);
-    this.walkers.length = Math.min(this.walkers.length, wanted);
-    while (this.walkers.length < wanted) {
-      const corner: [number, number] = this.walkers.length % 2 ? [1, 1] : [-1, 1];
-      this.walkers.push({
-        from: corner,
-        to: this.nextCorner(corner),
-        progress: this.random(),
-        phase: this.random() * 6,
-      });
+  show(count: number, buildings: readonly Standing[], limit: number): void {
+    this.strolls.show(count, buildings, limit);
+  }
+
+  update(delta: number): void {
+    this.strolls.update(delta);
+    for (const layer of Object.values(this.layers)) {
+      layer.count = 0;
     }
-    this.layers.forEach((layer) => (layer.count = wanted));
+    for (const person of this.strolls.people) {
+      this.draw(person);
+    }
+    for (const layer of Object.values(this.layers)) {
+      layer.visible = layer.count > 0;
+      layer.instanceMatrix.needsUpdate = true;
+      layer.instanceColor!.needsUpdate = true;
+    }
   }
 
-  update(delta: number, time: number): void {
-    const matrix = new THREE.Matrix4();
-    const turn = new THREE.Quaternion();
-    const up = new THREE.Vector3(0, 1, 0);
-    const at = new THREE.Vector3();
-    const size = new THREE.Vector3(1, 1, 1);
-    this.walkers.forEach((w, i) => {
-      w.progress += (delta * SPEED) / PLOT_SIZE;
-      if (w.progress >= 1) {
-        const came = w.from;
-        w.from = w.to;
-        w.to = this.nextCorner(w.from, came);
-        w.progress = 0;
-      }
-      const dx = w.to[0] - w.from[0];
-      const dz = w.to[1] - w.from[1];
-      // Low gravity: every step is a slight hop.
-      const hop = Math.abs(Math.sin(time * 3.4 + w.phase)) * 0.03 - STREET_DEPTH;
-      // Keep to the right, so people do not walk through each other.
-      at.set(
-        w.from[0] + dx * w.progress - Math.sign(dz) * 0.08,
-        hop,
-        w.from[1] + dz * w.progress + Math.sign(dx) * 0.08,
-      );
-      turn.setFromAxisAngle(up, Math.atan2(dx, dz));
-      matrix.compose(at, turn, size);
-      this.layers.forEach((layer) => layer.setMatrixAt(i, matrix));
-    });
-    this.layers.forEach((layer) => (layer.instanceMatrix.needsUpdate = true));
+  private add(name: Layer, place: THREE.Matrix4, color: THREE.Color): void {
+    const layer = this.layers[name];
+    layer.setMatrixAt(layer.count, place);
+    layer.setColorAt(layer.count, color);
+    layer.count++;
   }
 
-  private nextCorner(at: [number, number], avoid?: [number, number]): [number, number] {
-    const edge = this.grid;
-    const options = (
-      [
-        [at[0] + 2, at[1]],
-        [at[0] - 2, at[1]],
-        [at[0], at[1] + 2],
-        [at[0], at[1] - 2],
-      ] as [number, number][]
-    ).filter(([x, z]) => Math.abs(x) <= edge && Math.abs(z) <= edge && !(x === avoid?.[0] && z === avoid[1]));
-    return options[Math.floor(this.random() * options.length)];
+  private draw(person: Person): void {
+    const look = this.lookOf(person);
+    const phase = (person.walked / (STRIDE * look.height)) * Math.PI * 2;
+    const swing = SWING * person.gait;
+    // Low gravity: every step lifts the body a little.
+    const hop = 0.007 * person.gait * Math.abs(Math.cos(phase));
+    const ground = PAVEMENT_HEIGHT - STREET_DEPTH;
+    const size = Math.max(0.001, person.size) * look.height;
+    BODY.compose(
+      PLACE.set(person.at.x, ground + hop, person.at.z),
+      FACING.setFromAxisAngle(UP, person.heading),
+      SIZE.setScalar(size),
+    );
+
+    const worker = person.outfit === 'work';
+    this.add(worker ? 'workwear' : person.outfit === 'office' ? 'suit' : 'jacket', BODY, worker ? WHITE : look.top);
+    for (const side of [-1, 1]) {
+      const step = phase + (side > 0 ? Math.PI : 0);
+      // Turning forward is negative. The knee bends while the leg swings to the front.
+      joint(LIMB, BODY, side * LEG_SIDE, HIP, 0, -Math.sin(step) * swing);
+      this.add('thigh', LIMB, look.trousers);
+      joint(LOWER, LIMB, 0, -KNEE, 0, 0.9 * person.gait * Math.max(0, Math.cos(step)));
+      this.add('shin', LOWER, look.trousers);
+      joint(LIMB, BODY, side * ARM_SIDE, SHOULDER, 0, Math.sin(step) * swing * 0.85, side * 0.1);
+      this.add('sleeve', LIMB, worker ? SHIRT : look.top);
+      this.add('hand', LIMB, look.skin);
+    }
+    joint(LIMB, BODY, 0, NECK, 0, 0);
+    this.add('head', LIMB, look.skin);
+    if (worker) {
+      this.add('helmet', LIMB, WHITE);
+    }
+    if (!worker || look.style === 'longHair') {
+      this.add(look.style, LIMB, look.hair);
+    }
+  }
+
+  private lookOf(person: Person): Look {
+    const known = this.looks.get(person);
+    if (known) {
+      return known;
+    }
+    const pick = <T>(from: readonly T[]): T => from[Math.floor(this.random() * from.length)];
+    const look: Look = {
+      skin: new THREE.Color(pick(SKIN)),
+      hair: new THREE.Color(pick(HAIR)),
+      top: new THREE.Color(pick(person.outfit === 'office' ? SUITS : JACKETS)),
+      trousers: new THREE.Color(pick(TROUSERS)),
+      style: pick(['shortHair', 'longHair', 'shortHair', 'tiedHair'] as const),
+      height: 0.92 + this.random() * 0.16,
+    };
+    if (person.outfit === 'office') {
+      look.trousers = look.top;
+    }
+    this.looks.set(person, look);
+    return look;
   }
 }
 
-/** People in everyday clothes: the coat takes the colour of each person, the rest is shared. */
-function coat(): THREE.BufferGeometry {
-  return merge([
-    [new THREE.CapsuleGeometry(0.033, 0.055, 4, 10).translate(0, 0.138, 0), 0xffffff],
-    [new THREE.CapsuleGeometry(0.011, 0.06, 3, 6).rotateZ(0.14).translate(-0.042, 0.135, 0), 0xffffff],
-    [new THREE.CapsuleGeometry(0.011, 0.06, 3, 6).rotateZ(-0.14).translate(0.042, 0.135, 0), 0xffffff],
-  ]);
-}
+const UP = new THREE.Vector3(0, 1, 0);
+// Used again for every person, so that walking makes no work for the garbage collector.
+const [BODY, LIMB, LOWER, BEND] = [0, 1, 2, 3].map(() => new THREE.Matrix4());
+const [PLACE, SIZE, ONE] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(1, 1, 1)];
+const FACING = new THREE.Quaternion();
+const ANGLE = new THREE.Euler();
 
-function person(): THREE.BufferGeometry {
-  return merge([
-    [cylinder(0.013, 0.011, 0.1, 8).translate(-0.016, 0.05, 0.008), 0x2b3038],
-    [cylinder(0.013, 0.011, 0.1, 8).translate(0.016, 0.05, -0.008), 0x2b3038],
-    [ball(0.024, 10).translate(0, 0.215, 0), 0xb98567],
-    [ball(0.026, 10).translate(0, 0.222, -0.005), 0x3a2b20],
-  ]);
-}
-
-function merge(parts: [THREE.BufferGeometry, number][]): THREE.BufferGeometry {
-  return mergeGeometries(
-    parts.map(([shape, color]) => {
-      const geometry = shape.index ? shape.toNonIndexed() : shape;
-      const tint = new THREE.Color(color);
-      const count = geometry.getAttribute('position').count;
-      const colors = Float32Array.from({ length: count * 3 }, (_, i) => tint.toArray()[i % 3]);
-      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      return geometry;
-    }),
-  );
+/** Where a limb is: it hangs from a point of its parent and turns to the front and to the side. */
+function joint(
+  out: THREE.Matrix4,
+  parent: THREE.Matrix4,
+  x: number,
+  y: number,
+  z: number,
+  forward: number,
+  side = 0,
+): void {
+  BEND.compose(PLACE.set(x, y, z), FACING.setFromEuler(ANGLE.set(forward, 0, side)), ONE);
+  out.multiplyMatrices(parent, BEND);
 }

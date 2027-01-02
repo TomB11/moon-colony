@@ -1,6 +1,11 @@
 <div class="title">
   <h1>Moon Colony</h1>
   @if (store.colony(); as colony) {
+  <p class="level">
+    {{ texts.get('levelName') }} @if (colony.finish; as finish) {
+    <mc-stars [count]="finish.stars" [of]="3" />
+    }
+  </p>
   <div class="clock caption">
     <span class="day">{{ texts.get('day') }} {{ texts.number(colony.day) }}</span>
     <div class="speeds" role="group" [attr.aria-label]="texts.get('speed')">
@@ -29,18 +34,31 @@
     <div>
       <span class="label">{{ texts.get(gauge.label) }}</span>
       <span class="figure"
-        ><strong>{{ gauge.value }}</strong>
-        @if (gauge.detail) {
+        >@if (gauge.amount !== undefined) {
+        <mc-amount [value]="gauge.amount" />
+        } @else {
+        <strong>{{ gauge.value }}</strong>
+        } @if (gauge.detail) {
         <small>{{ gauge.detail }}</small>
         }
       </span>
-      @if (gauge.level !== undefined) {
+      @if (gauge.parts; as parts) {
+      <span class="parts">
+        @for (part of parts; track $index) {
+        <mc-amount [value]="part" />
+        }
+      </span>
+      } @if (gauge.level !== undefined) {
       <span class="bar"><i [style.width.%]="gauge.level > 1 ? 100 : gauge.level * 100"></i></span>
       }
     </div>
   </li>
   }
 </ul>
+
+@if (alert(); as alert) {
+<p class="alert caption">{{ alert }}</p>
+}
 
 <div class="menu">
   <button type="button" class="small" (click)="store.openMenu()">{{ texts.get('menu') }}</button>

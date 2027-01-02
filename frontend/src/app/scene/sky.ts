@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SUN_DIRECTION } from './light';
-import { seeded } from './textures';
+import { seeded } from './seeded';
 
 const NOISE = /* glsl */ `
   float hash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
