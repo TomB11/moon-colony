@@ -238,7 +238,8 @@ class ColonyApiTest {
         mvc.perform(get("/api/game")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.reach.shop[0]", hasSize(4)))
                 .andExpect(jsonPath("$.reach.regolith_mine[2]", hasSize(24)))
-                .andExpect(jsonPath("$.reach.housing_module").doesNotExist());
+                .andExpect(jsonPath("$.reach.housing_module").doesNotExist())
+                .andExpect(jsonPath("$.emergency").value(300));
     }
 
     @Test

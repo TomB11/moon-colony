@@ -14,15 +14,16 @@ import {
 } from './model';
 
 const STORAGE_KEY = 'moon-colony.colony-id';
-/** How long the player is told about money from Earth, in milliseconds. */
-const NEWS_TIME = 5000;
+/** How long money from Earth is celebrated, in milliseconds. */
+const NEWS_TIME = 3000;
 
-/** Money that has just come from Earth. */
+/** Money that has just come from Earth. Both kinds can come on one day. */
 export interface News {
-  kind: 'mission' | 'emergency';
-  /** How many missions were paid at once. */
+  /** How many missions were done at once, and the money for them. */
   missions: number;
   money: number;
+  /** Zero when no emergency delivery came. */
+  emergency: number;
 }
 
 /** The state of the game in the browser. Every change goes through the backend, one at a time. */
@@ -244,16 +245,12 @@ export class GameStore {
 
   private tellNews(before: Colony, after: Colony): void {
     const paid = this.game()?.missions.slice(before.missionsDone, after.missionsDone) ?? [];
-    if (paid.length) {
-      const money = paid.reduce((sum, mission) => sum + mission.reward, 0);
-      this.showNews({ kind: 'mission', missions: paid.length, money });
-    } else if (after.emergencyUsed && !before.emergencyUsed) {
-      this.showNews({ kind: 'emergency', missions: 0, money: after.money - before.money });
+    const emergency = after.emergencyUsed && !before.emergencyUsed ? (this.game()?.emergency ?? 0) : 0;
+    if (!paid.length && !emergency) {
+      return;
     }
-  }
-
-  private showNews(news: News): void {
-    this.news.set(news);
+    const money = paid.reduce((sum, mission) => sum + mission.reward, 0);
+    this.news.set({ missions: paid.length, money, emergency });
     clearTimeout(this.newsTimer);
     this.newsTimer = setTimeout(() => this.news.set(null), NEWS_TIME);
   }

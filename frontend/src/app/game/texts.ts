@@ -1,5 +1,4 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
-import type { News } from './game-store';
 import { BuildingType } from './model';
 
 export type Language = 'sk' | 'en';
@@ -92,13 +91,17 @@ const TEXTS = {
   homesAllHappy: ['Všetky domy majú, čo chcú.', 'Every home has what it asks for.'],
   missionNumber: ['Misia {n} zo {all}', 'Mission {n} of {all}'],
   reward: ['Odmena:', 'Reward:'],
-  missionPaid: ['Splnené! Zem poslala {n}.', 'Done! Earth sent {n}.'],
-  missionsPaid: ['Splnené misie: {missions}. Zem poslala {n}.', 'Missions done: {missions}. Earth sent {n}.'],
-  emergency: ['Zem poslala núdzovú zásielku: {n}.', 'Earth sent an emergency delivery: {n}.'],
-  missionsDone: ['Zem zatiaľ nemá ďalšie úlohy.', 'Earth has no more tasks for now.'],
+  missionPaid: ['Misia splnená!', 'Mission done!'],
+  missionsPaid: ['Splnené misie: {n}!', 'Missions done: {n}!'],
+  emergency: ['Núdzová zásielka zo Zeme:', 'Emergency delivery from Earth:'],
+  missionsDone: ['Všetky misie sú splnené.', 'All missions are done.'],
+  progress: ['Postup misie', 'Mission progress'],
   progressHas: ['{have} z {n}', '{have} of {n}'],
   progressLevel: ['Úroveň {have} z {n}', 'Level {have} of {n}'],
   progressStars: ['{have} z {n} hviezdičiek', '{have} of {n} stars'],
+  progressIncome: ['Denný výsledok {have} z {n}', 'Daily result {have} of {n}'],
+  progressSupply: ['Dosť elektriny aj vody', 'Enough electricity and water'],
+  progressDays: ['{have} z {n} dní po sebe', '{have} of {n} days in a row'],
   mission_two_homes: ['Postav dva obytné moduly.', 'Build two housing modules.'],
   mission_power_and_water: ['Postav solárnu elektráreň a vodné čerpadlo.', 'Build a solar plant and a water pump.'],
   mission_happy_home: ['Daj jednému domu všetko, čo chce.', 'Give one home everything it asks for.'],
@@ -115,6 +118,10 @@ const TEXTS = {
   mission_dome_9: ['Rozšír kupolu na 9 × 9.', 'Expand the dome to 9 × 9.'],
   mission_city_hall_3: ['Vylepši City Hall na úroveň 3.', 'Upgrade City Hall to level 3.'],
   mission_happy_home_3: ['Maj dom na úrovni 3, ktorému nič nechýba.', 'Have a level 3 home that misses nothing.'],
+  mission_self_reliant: [
+    'Záverečná skúška: dokáž, že sa kolónia uživí sama.',
+    'Final exam: prove that the colony can support itself.',
+  ],
   tooExpensive: ['Ešte chýba {n} peňazí.', 'You still need {n} money.'],
   causesShortage: ['Potom bude chýbať: {n}.', 'This will cause a shortage of: {n}.'],
   demolish: ['Zbúrať, vráti sa +{n}', 'Demolish and get +{n} back'],
@@ -233,15 +240,11 @@ export class Texts {
     return this.get(code in TEXTS ? (code as TextKey) : 'actionFailed');
   }
 
-  /** What Earth asks for in a mission. */
-  news({ kind, missions, money }: News): string {
-    const n = this.number(money);
-    if (kind === 'emergency') {
-      return this.get('emergency', { n });
-    }
-    return missions > 1 ? this.get('missionsPaid', { n, missions }) : this.get('missionPaid', { n });
+  missionsPaid(n: number): string {
+    return this.get(n > 1 ? 'missionsPaid' : 'missionPaid', { n });
   }
 
+  /** What Earth asks for in a mission. */
   mission(id: string): string {
     const key = `mission_${id}`;
     if (!(key in TEXTS)) {

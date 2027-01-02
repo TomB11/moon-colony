@@ -18,6 +18,7 @@ const GAME = {
   secondsPerDay: 5,
   speeds: [0, 1, 2, 4],
   buildings: [{ id: 'city_hall', unlock: 5 }, SHOP, OFFICE],
+  emergency: 300,
   missions: [
     { id: 'two_homes', reward: 150 },
     { id: 'power_and_water', reward: 200 },
@@ -149,9 +150,11 @@ describe('GameStore', () => {
     store.chooseBlueprint(SHOP);
     api.build.mockResolvedValueOnce(colony(0, { missionsDone: 2 }));
     await store.usePlot({ row: 1, col: 1 });
-    expect(store.news()).toEqual({ kind: 'mission', missions: 2, money: 350 });
+    expect(store.news()).toEqual({ missions: 2, money: 350, emergency: 0 });
     store.setSpeed(0);
-    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(2900);
+    expect(store.news()).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(200);
     expect(store.news()).toBeNull();
   });
 
@@ -159,11 +162,18 @@ describe('GameStore', () => {
     await startPlaying();
     api.advanceDay.mockResolvedValueOnce(colony(1, { money: 300, emergencyUsed: true }));
     await vi.advanceTimersByTimeAsync(5000);
-    expect(store.news()?.kind).toBe('emergency');
+    expect(store.news()).toEqual({ missions: 0, money: 0, emergency: 300 });
     api.advanceDay.mockResolvedValue(colony(2, { emergencyUsed: true }));
     await vi.advanceTimersByTimeAsync(5000);
     expect(store.news()).toBeNull();
     api.advanceDay.mockImplementation(async (_id: string, day: number) => colony(day + 1));
+  });
+
+  it('tells about a mission and the emergency delivery of the same day', async () => {
+    await startPlaying();
+    api.advanceDay.mockResolvedValueOnce(colony(1, { missionsDone: 1, emergencyUsed: true }));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(store.news()).toEqual({ missions: 1, money: 150, emergency: 300 });
   });
 
   it('says nothing when a saved game is loaded', async () => {

@@ -19,6 +19,7 @@ const MISSIONS = [
   'dome_9',
   'city_hall_3',
   'happy_home_3',
+  'self_reliant',
 ];
 
 describe('Texts', () => {

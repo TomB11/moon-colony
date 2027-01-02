@@ -346,7 +346,7 @@ export class MoonScene {
   private makeRoom(delta: number): void {
     const { clientWidth: width, clientHeight: height } = this.canvas;
     const tall = height > width;
-    const wanted = this.menu ? (tall ? [0, -0.16] : [0.17, 0]) : [0, tall ? 0.1 : 0];
+    const wanted = this.menu ? (tall ? [0, -0.16] : [0.17, 0]) : [0, tall ? 0.17 : 0];
     const pace = this.calm ? 1 : 1 - Math.exp(-delta * 2.5);
     this.shift.lerp(new THREE.Vector2(...wanted), this.shiftSet ? pace : 1);
     this.shiftSet = true;

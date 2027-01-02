@@ -1,19 +1,14 @@
-import { Component, Type } from '@angular/core';
+import { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../app';
 import { ColonyApi } from '../game/colony-api';
 import { GameStore } from '../game/game-store';
 import { BuildingType, Colony, Game } from '../game/model';
 import { BuildMenu } from './build-menu';
 import { BuildingCard } from './building-card';
-import { ColonyMap } from './colony-map';
 import { ExpansionCard } from './expansion-card';
 import { Hud } from './hud';
 import { Portraits } from './portraits';
-
-@Component({ selector: 'mc-colony-map', template: '' })
-class NoMap {}
 
 describe('cards', () => {
   const largest = (level: number) =>
@@ -175,15 +170,5 @@ describe('cards', () => {
       } as unknown as Game,
     );
     expect(card.querySelector('.after.bad')?.textContent).toContain('55');
-  });
-
-  it('tells a reward outside the mission card too, which a phone hides behind a building card', () => {
-    TestBed.overrideComponent(App, { remove: { imports: [ColonyMap] }, add: { imports: [NoMap] } });
-    const store = TestBed.inject(GameStore);
-    store.start = () => Promise.resolve();
-    store.news.set({ kind: 'mission', missions: 1, money: 150 });
-    const app = TestBed.createComponent(App);
-    app.detectChanges();
-    expect(app.nativeElement.querySelector('.notice').textContent).toContain('Earth sent 150');
   });
 });

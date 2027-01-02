@@ -11,7 +11,7 @@ import { Icon } from './icon';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (store.colony(); as colony) {
-      <section class="caption">
+      <section class="caption" [class.calm]="!colony.stats.expansion && !store.expanding()">
         @if (store.expanding()) {
           <h2>{{ texts.get('expanding') }}</h2>
         } @else if (colony.stats.expansion; as goal) {
@@ -68,6 +68,9 @@ import { Icon } from './icon';
       section {
         width: auto;
         padding: 8px 12px;
+      }
+      .calm {
+        display: none;
       }
       ul {
         display: grid;

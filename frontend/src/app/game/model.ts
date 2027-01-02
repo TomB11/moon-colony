@@ -33,6 +33,8 @@ export interface Game {
   reach: Record<string, Plot[][]>;
   /** The last day on which the level can be finished for that many stars. */
   level: { threeStarsDay: number; twoStarsDay: number };
+  /** The money Earth sends once when a colony cannot go on by itself. */
+  emergency: number;
 }
 
 export interface Plot {

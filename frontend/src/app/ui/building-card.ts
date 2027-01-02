@@ -323,11 +323,35 @@ const BESIDE: Record<string, TextKey> = {
         width: auto;
       }
       /* The card covers a part of the dome here, so it stays low. */
+      section {
+        display: flow-root;
+        padding: 8px 12px 10px;
+      }
+      .price {
+        float: right;
+        margin: -30px 38px 0 0;
+      }
+      .price mc-icon {
+        display: none;
+      }
+      .heading {
+        margin-top: 2px;
+      }
+      ul {
+        margin-bottom: 4px;
+      }
       .figures,
       .conditions {
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: 0 18px;
+      }
+      .figures li mc-icon {
+        display: none;
+      }
+      .title,
+      .soft {
+        margin: 2px 0 0;
       }
       .figures li,
       .reasons li {
@@ -391,7 +415,7 @@ export class BuildingCard {
     const rows = FIGURES.filter((key) => type[key] || gives[key] || change?.[key]).map((key) =>
       row(key === 'upkeep' ? 'money' : key, key, gives[key], change?.[key]),
     );
-    if (type.income) {
+    if (type.income || gives.income || change?.income) {
       const added = change && change.income + change.upkeep;
       rows.splice(2, 0, row('income', 'result', gives.income + gives.upkeep, added));
     }

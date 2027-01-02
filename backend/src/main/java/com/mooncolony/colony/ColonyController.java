@@ -41,7 +41,8 @@ class ColonyController {
 
     /** {@code reach} holds the plots that a building changes at each level, for buildings that change any. */
     record GameView(double secondsPerDay, List<Integer> speeds, double demolishRefund, List<BuildingType> buildings,
-                    List<MissionReward> missions, Map<String, List<List<Offset>>> reach, Level level) {}
+                    List<MissionReward> missions, Map<String, List<List<Offset>>> reach, Level level,
+                    double emergency) {}
 
     record MissionReward(String id, double reward) {}
 
@@ -83,7 +84,7 @@ class ColonyController {
                 rules.availableBuildings(),
                 balance.missions().stream().map(m -> new MissionReward(m.id(), m.reward())).toList(),
                 rules.availableBuildings().stream().filter(b -> !balance.reach().plots(b, 1).isEmpty())
-                        .collect(Collectors.toMap(BuildingType::id, this::reach)), balance.level());
+                        .collect(Collectors.toMap(BuildingType::id, this::reach)), balance.level(), balance.emergency().amount());
     }
 
     private List<List<Offset>> reach(BuildingType type) {

@@ -10,7 +10,7 @@ import { Icon } from './icon';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (store.colony()?.stats?.homes; as homes) {
-      <section class="caption">
+      <section class="caption" [class.calm]="!missing().length">
         @if (!homes.total) {
           <p>{{ texts.get('homesNone') }}</p>
         } @else {
@@ -58,6 +58,10 @@ import { Icon } from './icon';
         width: auto;
         margin-top: 6px;
         padding: 6px 12px;
+      }
+      /* Good news can wait where there is little room. */
+      .calm {
+        display: none;
       }
       h2 {
         font-size: 13px;
