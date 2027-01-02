@@ -37,6 +37,8 @@ const FINISHES = {
   /** Grass laid out as one big disc; the pattern repeats across it. */
   lawn: surface({ pattern: wideGrass, roughness: 1 }),
   leaves: surface({ roughness: 0.85, side: THREE.DoubleSide }),
+  /** Clothes, skin and hair. */
+  cloth: surface({ roughness: 0.85 }),
   /** Window panes and water. */
   glass: surface({ roughness: 0.08, metalness: 0.35 }),
   solar: surface({ roughness: 0.22, metalness: 0.45 }),

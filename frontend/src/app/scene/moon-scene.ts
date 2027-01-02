@@ -4,7 +4,7 @@ import { PlacedBuilding, Plot } from '../game/model';
 import { ReachTint } from '../game/reach';
 import { Verdict } from '../game/verdict';
 import { BuildingModel, createBuilding } from './building-models';
-import { Colonists } from './colonists';
+import { Colonists, MOST_PEOPLE } from './colonists';
 import { Dome, PLOT_SIZE } from './dome';
 import { disposeModel, setPower } from './kit';
 import { Landing, Shot } from './landing';
@@ -62,7 +62,7 @@ export class MoonScene {
   private readonly sky = new Sky();
   private readonly dome = new Dome();
   private readonly crossings = new Crossings();
-  private readonly colonists = new Colonists();
+  private readonly colonists = new Colonists(this.crossings);
   private readonly traffic = new Traffic(this.crossings);
   private readonly town = new THREE.Group();
   private readonly standing = new Map<string, Standing>();
@@ -143,7 +143,7 @@ export class MoonScene {
         grewFrom: upgraded ? 0.7 : 0,
       });
     }
-    this.colonists.show(colonists, this.grid);
+    this.colonists.show(colonists, buildings, this.narrow ? MOST_PEOPLE / 2 : MOST_PEOPLE);
     this.traffic.show(buildings, this.narrow ? MOST_VEHICLES / 2 : MOST_VEHICLES);
     setPower(powered);
   }
@@ -178,7 +178,7 @@ export class MoonScene {
       this.remove(s);
     }
     this.standing.clear();
-    this.colonists.show(0, grid);
+    this.colonists.show(0, [], 0);
     this.traffic.show([], 0);
     this.grid = 0;
     this.controls.enabled = false;
@@ -389,7 +389,7 @@ export class MoonScene {
     this.dome.update(delta);
     this.updateTown(delta, this.calm ? 0 : time);
     const walked = this.calm ? 0 : delta * this.pace;
-    this.colonists.update(walked, this.calm ? 0 : time);
+    this.colonists.update(walked);
     this.traffic.update(walked);
     this.cursor.scale.setScalar(this.calm ? 1 : 1 + 0.025 * Math.sin(time * 5));
     this.makeRoom(delta);
