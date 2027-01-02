@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import com.mooncolony.rules.Balance.BuildingType;
-import com.mooncolony.rules.Balance.Offset;
 import com.mooncolony.rules.Colony.PlacedBuilding;
 
 /**
@@ -20,12 +19,41 @@ public class Town {
     private static final String SCHOOL = "school";
     private static final String SOLAR_PLANT = "solar_plant";
 
+    /** No building reaches further than this many plots, along a row or a column. */
+    private static final int FARTHEST = 2;
+
     private final Balance balance;
     private final Colony colony;
+    /** The colony never changes, so everything about a building is worked out once. */
+    private final Standing[][] plots;
+    private final int middle;
 
     public Town(Balance balance, Colony colony) {
         this.balance = balance;
         this.colony = colony;
+        middle = FARTHEST + colony.buildings().stream()
+                .mapToInt(b -> Math.max(Math.abs(b.row()), Math.abs(b.col()))).max().orElse(0);
+        plots = new Standing[2 * middle + 1][2 * middle + 1];
+        for (var b : colony.buildings()) {
+            plots[middle + b.row()][middle + b.col()] = new Standing(b, balance.building(b.type()).orElseThrow());
+        }
+    }
+
+    private static class Standing {
+
+        final PlacedBuilding building;
+        final BuildingType type;
+        HomeMood mood;
+        Stars stars;
+
+        Standing(PlacedBuilding building, BuildingType type) {
+            this.building = building;
+            this.type = type;
+        }
+    }
+
+    private Standing at(PlacedBuilding b) {
+        return plots[middle + b.row()][middle + b.col()];
     }
 
     /**
@@ -40,6 +68,14 @@ public class Town {
 
     /** Null when the building is not a home. */
     public HomeMood mood(PlacedBuilding home) {
+        var standing = at(home);
+        if (standing.mood == null) {
+            standing.mood = feel(home);
+        }
+        return standing.mood;
+    }
+
+    private HomeMood feel(PlacedBuilding home) {
         if (!type(home).category().equals(HOUSING)) {
             return null;
         }
@@ -69,14 +105,21 @@ public class Town {
 
     /** Null when the building has no stars. */
     public Stars stars(PlacedBuilding building) {
+        var standing = at(building);
+        if (standing.stars == null) {
+            standing.stars = rate(building);
+        }
+        return standing.stars;
+    }
+
+    private Stars rate(PlacedBuilding building) {
         var rule = balance.stars().rules().get(building.type());
         if (rule == null) {
             return null;
         }
         var beside = helpersOf(building).stream().map(this::type).toList();
         int homes = rule.homes() ? (int) Math.min(balance.stars().maxFromHomes(),
-                colony.buildings().stream().filter(b -> type(b).category().equals(HOUSING) && reaches(building, b))
-                        .count()) : 0;
+                near(building).stream().filter(b -> type(b).category().equals(HOUSING) && reaches(building, b)).count()) : 0;
         int companions = (int) rule.companions().stream()
                 .filter(group -> beside.stream().anyMatch(t -> group.stream().anyMatch(t::matches))).count();
         int industry = balance.stars().perIndustry() * (int) minesSpoiling(building);
@@ -133,20 +176,32 @@ public class Town {
     }
 
     private long minesSpoiling(PlacedBuilding b) {
-        return colony.buildings().stream().filter(n -> type(n).category().equals(INDUSTRY) && reaches(n, b)).count();
+        return near(b).stream().filter(n -> type(n).category().equals(INDUSTRY) && reaches(n, b)).count();
     }
 
     /** Services, parks, schools and offices that have this building within their reach. */
     private List<PlacedBuilding> helpersOf(PlacedBuilding b) {
-        return colony.buildings().stream().filter(n -> !type(n).category().equals(INDUSTRY) && reaches(n, b)).toList();
+        return near(b).stream().filter(n -> !type(n).category().equals(INDUSTRY) && reaches(n, b)).toList();
+    }
+
+    /** Buildings close enough to matter, this one included. */
+    private List<PlacedBuilding> near(PlacedBuilding b) {
+        var near = new ArrayList<PlacedBuilding>();
+        for (int row = middle + b.row() - FARTHEST; row <= middle + b.row() + FARTHEST; row++) {
+            for (int col = middle + b.col() - FARTHEST; col <= middle + b.col() + FARTHEST; col++) {
+                if (plots[row][col] != null) {
+                    near.add(plots[row][col].building);
+                }
+            }
+        }
+        return near;
     }
 
     private boolean reaches(PlacedBuilding from, PlacedBuilding to) {
-        return balance.reach().plots(type(from), from.level())
-                .contains(new Offset(to.row() - from.row(), to.col() - from.col()));
+        return balance.reach().covers(type(from), from.level(), to.row() - from.row(), to.col() - from.col());
     }
 
     private BuildingType type(PlacedBuilding b) {
-        return balance.building(b.type()).orElseThrow();
+        return at(b).type;
     }
 }

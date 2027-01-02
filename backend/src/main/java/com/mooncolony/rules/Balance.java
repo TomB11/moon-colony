@@ -95,22 +95,29 @@ public record Balance(
     public record Reach(List<String> helpful, List<Integer> help, List<Integer> harm) {
 
         public List<Offset> plots(BuildingType type, int level) {
-            if (type.category().equals("industry")) {
-                return shape(harm.get(level - 1));
-            }
-            return helpful.stream().anyMatch(type::matches) ? shape(help.get(level - 1)) : List.of();
-        }
-
-        private static List<Offset> shape(int plots) {
+            int plots = size(type, level);
             return IntStream.rangeClosed(-2, 2).boxed()
                     .flatMap(row -> IntStream.rangeClosed(-2, 2).mapToObj(col -> new Offset(row, col)))
                     .filter(o -> covers(plots, Math.abs(o.row()), Math.abs(o.col())))
                     .toList();
         }
 
+        /** Whether a building changes the plot that lies this far from it. */
+        public boolean covers(BuildingType type, int level, int down, int across) {
+            return covers(size(type, level), Math.abs(down), Math.abs(across));
+        }
+
+        private int size(BuildingType type, int level) {
+            if (type.category().equals("industry")) {
+                return harm.get(level - 1);
+            }
+            return helpful.stream().anyMatch(type::matches) ? help.get(level - 1) : 0;
+        }
+
         private static boolean covers(int plots, int down, int across) {
             int far = Math.max(down, across);
-            return far > 0 && switch (plots) {
+            return far > 0 && far <= 2 && switch (plots) {
+                case 0 -> false;
                 case 4 -> down + across == 1;
                 case 8 -> far == 1;
                 case 12 -> far == 1 || down + across == 2;

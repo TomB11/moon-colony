@@ -153,15 +153,16 @@ class ColonyController {
     }
 
     private ColonyView view(Colony c) {
+        var survey = rules.survey(c);
         return new ColonyView(c.id(), c.day(), c.money(), c.colonists(), c.grid(), c.daysWithoutShortage(),
                 rules.mission(c), c.mission(), c.emergencyUsed(),
                 c.finishedDay() == null ? null
                         : new Finish(c.finishedDay(), balance.level().stars(c.finishedDay()), c.finishSeen()),
-                c.buildings().stream().map(b -> view(c, b)).toList(), rules.stats(c));
+                c.buildings().stream().map(b -> view(survey, b)).toList(), rules.stats(c));
     }
 
-    private BuildingView view(Colony c, PlacedBuilding b) {
-        return new BuildingView(b.type(), b.row(), b.col(), b.level(), rules.contribution(c, b),
-                rules.previewUpgrade(c, b), rules.mood(c, b), rules.stars(c, b));
+    private BuildingView view(ColonyRules.Survey survey, PlacedBuilding b) {
+        return new BuildingView(b.type(), b.row(), b.col(), b.level(), survey.contribution(b),
+                survey.previewUpgrade(b), survey.mood(b), survey.stars(b));
     }
 }
