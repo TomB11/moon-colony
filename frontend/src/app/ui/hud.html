@@ -1,6 +1,11 @@
 <div class="title">
   <h1>Moon Colony</h1>
   @if (store.colony(); as colony) {
+  <p class="level">
+    {{ texts.get('levelName') }} @if (colony.finish; as finish) {
+    <mc-stars [count]="finish.stars" [of]="3" />
+    }
+  </p>
   <div class="clock caption">
     <span class="day">{{ texts.get('day') }} {{ texts.number(colony.day) }}</span>
     <div class="speeds" role="group" [attr.aria-label]="texts.get('speed')">

@@ -19,6 +19,21 @@ h1 {
   white-space: nowrap;
 }
 
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+}
+
+.level {
+  color: var(--accent);
+  font-size: 17px;
+  font-weight: 600;
+  text-shadow: 0 1px 12px rgb(0 0 0 / 80%);
+  white-space: nowrap;
+}
+
 .clock {
   display: inline-flex;
   align-items: center;

@@ -45,6 +45,11 @@ export class ColonyApi {
     return this.post(`/api/colonies/${id}/expansion`, { fromGrid });
   }
 
+  /** Remembers that the player has seen the end of the level. */
+  finishSeen(id: string): Promise<Colony> {
+    return this.post(`/api/colonies/${id}/finish-seen`);
+  }
+
   private post(url: string, body: object = {}): Promise<Colony> {
     return firstValueFrom(this.http.post<Colony>(url, body));
   }

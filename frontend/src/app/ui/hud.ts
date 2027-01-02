@@ -3,6 +3,7 @@ import { GameStore } from '../game/game-store';
 import { TextKey, Texts } from '../game/texts';
 import { Amount } from './amount';
 import { Icon, IconName } from './icon';
+import { Stars } from './stars';
 
 interface Gauge {
   icon: IconName;
@@ -21,7 +22,7 @@ interface Gauge {
 /** The figures at the top, with the clock. */
 @Component({
   selector: 'mc-hud',
-  imports: [Amount, Icon],
+  imports: [Amount, Icon, Stars],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './hud.html',
   styleUrl: './hud.scss',

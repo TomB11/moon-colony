@@ -6,20 +6,21 @@ import { BuildingCard } from './ui/building-card';
 import { ColonyMap } from './ui/colony-map';
 import { ExpansionCard } from './ui/expansion-card';
 import { Hud } from './ui/hud';
+import { LevelEnd } from './ui/level-end';
 import { MissionPanel } from './ui/mission-panel';
 import { NeedsCard } from './ui/needs-card';
 import { StartMenu } from './ui/start-menu';
 
 @Component({
   selector: 'mc-root',
-  imports: [BuildMenu, BuildingCard, ColonyMap, ExpansionCard, Hud, MissionPanel, NeedsCard, StartMenu],
+  imports: [BuildMenu, BuildingCard, ColonyMap, ExpansionCard, Hud, LevelEnd, MissionPanel, NeedsCard, StartMenu],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown.escape)': 'escape()',
     '(document:visibilitychange)': 'store.scheduleDay()',
   },
   template: `
-    <mc-colony-map />
+    <mc-colony-map [attr.inert]="store.levelEnd() ? '' : null" />
     @if (!store.game()) {
       <!-- The notice below says what is going on. -->
     } @else if (store.menu()) {
@@ -29,7 +30,7 @@ import { StartMenu } from './ui/start-menu';
         <button type="button" class="action caption" (click)="store.landingShown()">{{ texts.get('skip') }}</button>
       </div>
     } @else if (store.colony()) {
-      <div class="screen">
+      <div class="screen" [attr.inert]="store.levelEnd() ? '' : null">
         <mc-hud />
         <mc-mission-panel />
         <aside>
@@ -40,7 +41,10 @@ import { StartMenu } from './ui/start-menu';
           <mc-building-card />
         </aside>
       </div>
-      <mc-build-menu />
+      <mc-build-menu [attr.inert]="store.levelEnd() ? '' : null" />
+      @if (store.levelEnd()) {
+        <mc-level-end />
+      }
     }
     <div class="notice" role="status">
       @if (store.offline()) {

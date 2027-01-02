@@ -49,6 +49,12 @@ export class GameStore {
   /** True while a new game opens with the landing; the first day starts after it. */
   readonly landing = signal(false);
 
+  /** True while the player is being told that the level is finished; time stands still. */
+  readonly levelEnd = computed(() => {
+    const finish = this.colony()?.finish;
+    return !!finish && !finish.seen && !this.menu() && !this.landing();
+  });
+
   /** The building chosen in the menu, waiting for a plot. */
   readonly blueprint = signal<BuildingType | null>(null);
   readonly selectedPlot = signal<Plot | null>(null);
@@ -196,6 +202,11 @@ export class GameStore {
     }
   }
 
+  async finishSeen(): Promise<void> {
+    await this.change((id) => this.api.finishSeen(id));
+    this.scheduleDay();
+  }
+
   expansionShown(): void {
     this.expanding.set(false);
     this.scheduleDay();
@@ -222,6 +233,7 @@ export class GameStore {
       this.menu() ||
       this.expanding() ||
       this.landing() ||
+      this.levelEnd() ||
       document.hidden
     ) {
       return;
