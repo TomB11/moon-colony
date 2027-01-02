@@ -17,11 +17,18 @@ HALL = (0, 0)
 BESIDE = [(-1, 0), (1, 0), (0, -1), (0, 1)]
 AROUND = [(x, y) for x in (-1, 0, 1) for y in (-1, 0, 1) if x or y]
 TWO_AWAY = [(x, y) for x in range(-2, 3) for y in range(-2, 3) if x or y]
+SHAPES = {4: BESIDE, 8: AROUND, 12: AROUND + [(-2, 0), (2, 0), (0, -2), (0, 2)], 24: TWO_AWAY}
 STARS, HOMES, N = C["stars"], C["homes"], C["neighbours"]
 
 
 def cat(i): return B[i]["category"]
 def hit(rule, i): return cat(i) == rule[9:] if rule.startswith("category:") else i == rule
+def reach(i, l):
+    """Plots that building i changes at level l, as in Balance.Reach."""
+    r = C["reach"]
+    size = r["harm"][l - 1] if cat(i) == "industry" else r["help"][l - 1] if any(hit(x, i) for x in r["helpful"]) else 0
+    return SHAPES.get(size, [])
+REACH = {(i, l): frozenset(reach(i, l)) for i in B for l in (1, 2, 3)}
 def java_round_down(x): return math.floor(x + 1e-9)
 
 
@@ -32,29 +39,38 @@ class Game:
         s.m = {HALL: ["city_hall", 1]}
         s.penalty = s.okdays = s.day = s.mission = 0
         s.emergency_used = False
+        s.exam = 0
+        s.finished = None
 
     # What buildings do to each other
     def near(s, p, plots): return [s.m[q] for q in ((p[0] + a, p[1] + b) for a, b in plots) if q in s.m]
-    def industry(s, p): return sum(cat(i) == "industry" for i, _ in s.near(p, AROUND))
+    def touching(s, p): return sum(cat(i) == "industry" for i, _ in s.near(p, AROUND))
+    def reaching(s, p):
+        """Plots of the buildings that have plot p within their reach."""
+        return [q for q in ((p[0] + a, p[1] + b) for a, b in TWO_AWAY)
+                if q in s.m and (p[0] - q[0], p[1] - q[1]) in REACH[tuple(s.m[q])]]
+    def industry(s, p): return sum(cat(s.m[q][0]) == "industry" for q in s.reaching(p))
+    def helpers(s, p): return [q for q in s.reaching(p) if cat(s.m[q][0]) != "industry"]
 
     def stars(s, p):
         rule = STARS["rules"].get(s.m[p][0])
         if not rule:
             return None
-        beside = [i for i, _ in s.near(p, BESIDE)]
-        homes = min(STARS["max_from_homes"], sum(cat(i) == "housing" for i in beside)) if rule["homes"] else 0
+        beside = [s.m[q][0] for q in s.helpers(p)]
+        homes = (min(STARS["max_from_homes"], sum(cat(i) == "housing" for i, _ in s.near(p, REACH[tuple(s.m[p])])))
+                 if rule["homes"] else 0)
         friends = sum(any(hit(r, i) for r in group for i in beside) for group in rule["companions"])
         return max(1, min(STARS["max"], STARS["start"] + homes + friends + STARS["per_industry"] * s.industry(p)))
 
     def wants(s, p): return HOMES["wants"][:s.m[p][1]] if cat(s.m[p][0]) == "housing" else []
     def missing(s, p):
-        beside = {i for i, _ in s.near(p, BESIDE)}
+        beside = {s.m[q][0] for q in s.helpers(p)}
         return [w for w in s.wants(p) if w not in beside]
 
     def mood(s, p):
         """Morale of one home."""
         total = HOMES["base"] + s.penalty + HOMES["missing_morale"] * len(s.missing(p))
-        beside = [q for q in ((p[0] + a, p[1] + b) for a, b in BESIDE) if q in s.m]
+        beside = s.helpers(p)
         kinds = {s.m[q][0] for q in beside}
         for want in s.wants(p):
             if want in kinds:
@@ -84,11 +100,15 @@ class Game:
             return 0
         if cat(i) == "industry":
             return x * (1 + min(N["industry_income_bonus_max"],
-                                N["industry_income_bonus_per_industry_neighbour"] * s.industry(p)))
+                                N["industry_income_bonus_per_industry_neighbour"] * s.touching(p)))
         stars = s.stars(p)
         return x * (STARS["earning_factor"][stars - 1] if stars else 1)
     def income(s):
         return java_round_down(sum(map(s.earns, s.m))) * (C["shortage"]["income_factor"] if s.short() else 1)
+
+    def upkeep(s): return s.tot("upkeep")
+    def net(s): return s.income() - s.upkeep()
+    def profit(s, p): return s.earns(p) - B[s.m[p][0]]["upkeep"] * C["upgrades"]["multiplier"][s.m[p][1] - 1]
 
     # Actions
     def has(s, i): return any(j == i for j, _ in s.m.values())
@@ -152,6 +172,7 @@ class Game:
         return (all(s.count(i) >= n for i, n in x.get("has", {}).items())
                 and s.pop >= x.get("colonists", 0) and s.grid >= x.get("grid", 0)
                 and ("morale" not in x or s.morale() >= x["morale"])
+                and ("income" not in x or s.net() >= x["income"]) and ("days" not in x or not s.short())
                 and s.m[HALL][1] >= x.get("city_hall", 0)
                 and ("home_level" not in x
                      or any(s.m[p][1] >= x["home_level"] and not s.missing(p) for p in s.homes()))
@@ -160,16 +181,19 @@ class Game:
                             for p, (i, _) in s.m.items())))
     def goal(s): return C["missions"][s.mission] if s.mission < len(C["missions"]) else None
     def settle(s):
-        while s.goal() and s.met(s.goal()):
+        while s.goal() and s.met(s.goal()) and s.exam >= s.goal().get("days", 0):
             s.money += s.goal()["reward"]
             s.mission += 1
+            if not s.goal():
+                s.finished = s.day
 
     def tick(s):
         h, a, l, e = C["shortage"], C["arrivals"], C["low_morale"], C["emergency"]
         s.day += 1
-        income = s.income()
-        s.money += income
-        if s.short():
+        net = s.net()
+        unpaid = s.money + net < 0
+        s.money = max(0, s.money + net)
+        if s.short() or unpaid:
             s.okdays = 0
             s.penalty = max(h["morale_floor"], s.penalty + h["morale_per_day"])
         else:
@@ -182,8 +206,10 @@ class Game:
             n = (a["base_per_day"] + s.pop // a["extra_per_colonists"]
                  + (a["high_morale_bonus"] if m >= a["high_morale"] else 0))
             s.pop += max(0, min(n, s.tot("housing") - s.pop))
+        if s.goal() and "days" in s.goal():
+            s.exam = s.exam + 1 if s.met(s.goal()) else 0
         s.settle()
-        if income == 0 and s.money < e["money_below"] and not s.emergency_used:
+        if net <= 0 and s.money < e["money_below"] and not s.emergency_used:
             s.money += e["amount"]
             s.emergency_used = True
 
@@ -213,7 +239,7 @@ class Player:
         before, solar = s.feel(near), sum(g.m[q][0] == "solar_plant" for q in near)
         g.m[p] = [i, 1]
         after = s.feel(near)
-        own = (g.mood(p) if cat(i) == "housing" else 8 * (g.stars(p) or 0)) + g.earns(p)
+        own = (g.mood(p) if cat(i) == "housing" else 8 * (g.stars(p) or 0)) + g.profit(p)
         if i == "solar_plant" and g.industry(p):
             own -= 40
         # Homes need free plots beside them for what they will ask for next.
@@ -305,9 +331,9 @@ class Player:
         g = s.g
         rated = [p for p, (i, _) in g.m.items() if g.stars(p) and (not category or cat(i) == category)]
         for p in sorted(rated, key=lambda p: -g.stars(p)):
-            rule, beside = STARS["rules"][g.m[p][0]], [i for i, _ in g.near(p, BESIDE)]
+            rule, beside = STARS["rules"][g.m[p][0]], [g.m[q][0] for q in g.helpers(p)]
             options = [group[0] for group in rule["companions"] if not any(hit(r, i) for r in group for i in beside)]
-            if rule["homes"] and sum(cat(i) == "housing" for i in beside) < STARS["max_from_homes"]:
+            if rule["homes"] and sum(cat(i) == "housing" for i, _ in g.near(p, REACH[tuple(g.m[p])])) < STARS["max_from_homes"]:
                 options.insert(0, "housing_module")
             for i in options:
                 q = s.beside(p, i)
@@ -328,7 +354,7 @@ class Player:
         g = s.g
         l = g.m[home][1]
         want = HOMES["wants"][l]
-        return want in {i for i, _ in g.near(home, BESIDE)} or s.beside(home, want) is not None
+        return want in {g.m[q][0] for q in g.helpers(home)} or s.beside(home, want) is not None
 
     def earn(s):
         """The building or the upgrade that pays for itself first."""
@@ -340,20 +366,47 @@ class Player:
             if i == "regolith_mine" and g.count(i) >= s.o.get("mines", 2 * (g.grid - 3) // 2):
                 continue
             p = s.place(i)
+            # A mine that would have to go again because of the homes around it is not worth building.
+            if p and i == "regolith_mine" and g.pop > 15 and any(cat(j) == "housing" for j, _ in g.near(p, AROUND)):
+                continue
             if p:
                 g.m[p] = [i, 1]
-                extra = g.earns(p)
+                extra = g.profit(p)
                 del g.m[p]
                 # Power costs money too: a solar plant gives 15 for 150.
                 cost = B[i]["cost"] - 10 * B[i]["electricity"]
-                if extra and (best is None or cost / extra < best[0]):
+                if extra > 0 and (best is None or cost / extra < best[0]):
                     best = (cost / extra, lambda i=i, p=p: s.new(i, p))
         for p, (i, l) in g.m.items():
             if B[i]["income"] and g.upgrade_cost(p):
-                value = (g.upgrade_cost(p) - 10 * B[i]["electricity"]) / (g.earns(p) / l) * (.5 if s.o.get("upgrades") else 1)
+                more = s.after_upgrade(p)
+                if more <= 0:
+                    continue
+                value = (g.upgrade_cost(p) - 10 * B[i]["electricity"]) / more * (.5 if s.o.get("upgrades") else 1)
                 if best is None or value < best[0]:
                     best = (value, lambda p=p: s.up(p))
         return best[1]() if best else None
+
+    def after_upgrade(s, p):
+        """What an upgrade adds to the daily result, less the trouble a wider mine makes for its neighbours."""
+        g = s.g
+        near = [q for q in ((p[0] + a, p[1] + b) for a, b in TWO_AWAY) if q in g.m]
+        before, feel, loss = g.net(), s.feel(near), g.power()
+        g.m[p][1] += 1
+        more, worse = g.net() - before, feel - s.feel(near)
+        g.m[p][1] -= 1
+        return more - max(0, worse) * (0 if s.o.get("sloppy") else .5)
+
+    def rescue(s):
+        """Sells what loses most when the money is running out; homes and supplies stay."""
+        g = s.g
+        if g.net() >= 0 or g.money > -5 * g.net() or g.day < 5:
+            return None
+        losing = [p for p, (i, _) in g.m.items() if cat(i) not in ("control", "housing", "utilities") and g.profit(p) < 0
+                  and not (i == "shop" and g.count("shop") == 1)]
+        if losing and not (g.goal() or {}).get("has"):
+            return ("down", min(losing, key=g.profit))
+        return None
 
     def wish(s):
         """The next thing to do, as an action to carry out as soon as there is money."""
@@ -362,6 +415,9 @@ class Player:
             return s.utility("solar_plant")
         if g.water() < 0:
             return s.utility("water_pump")
+        sell = s.rescue()
+        if sell:
+            return sell
         goal = g.goal() or {}
         for i, n in goal.get("has", {}).items():
             if g.count(i) < n:
@@ -416,20 +472,23 @@ class Player:
             g.demolish(w[1])
 
 
-def play(style, seed=0, limit=900, game=None):
+def play(style, seed=0, limit=2000, game=None):
     g = game or Game()
     player, paid, domes = Player(g, style, random.Random(seed)), {}, {}
-    last = 0
+    last, poorest, unpaid = 0, g.money, 0
     while g.day < limit and g.mission < len(C["missions"]):
         if g.day % style["every"] == 0:
             player.act()
+        unpaid += g.money + g.net() < 0
         g.tick()
+        poorest = min(poorest, g.money)
         for k in range(len(paid), g.mission):
             paid[k] = last = g.day
         domes.setdefault(g.grid, g.day)
-    # Stuck: nothing comes in, and there is not enough for anything that earns.
-    stuck = g.income() == 0 and g.money < C["emergency"]["money_below"]
-    return dict(paid=paid, domes=domes, stuck=stuck, emergency=g.emergency_used, income=g.income(), money=g.money,
+    # Stuck: the colony loses money, and there is not enough for anything that earns.
+    stuck = g.net() <= 0 and g.money < C["emergency"]["money_below"] and not g.finished
+    return dict(paid=paid, domes=domes, stuck=stuck, emergency=g.emergency_used, income=g.income(), net=g.net(), poorest=poorest,
+                unpaid=unpaid, finished=g.finished, money=g.money,
                 pop=g.pop, morale=g.morale(), grid=g.grid, buildings=Counter(f"{i}{l}" for i, l in g.m.values()))
 
 
@@ -453,6 +512,10 @@ if __name__ == "__main__":
         print("  missions: " + ", ".join(
             f"{x['id']} {st.median(d):.0f}" + ("" if len(d) == len(runs) else f" [{len(d)}]")
             for k, x in enumerate(C["missions"]) if (d := days("paid", k))))
+        d = sorted(r["finished"] for r in runs if r["finished"])
+        print(f"  finished: {len(d)}/{len(runs)}" + (f", day {st.median(d):.0f} ({d[0]}-{d[-1]})" if d else "")
+              + f"; least money {min(r['poorest'] for r in runs):.0f}, games with an unpaid day "
+              f"{sum(r['unpaid'] > 0 for r in runs)}, most unpaid days {max(r['unpaid'] for r in runs)}")
         r = runs[0]
-        print(f"  first game: income {r['income']}, money {r['money']:.0f}, colonists {r['pop']}, "
+        print(f"  first game: income {r['income']}, net {r['net']}, money {r['money']:.0f}, colonists {r['pop']}, "
               f"morale {r['morale']:.0f}, {dict(r['buildings'])}")

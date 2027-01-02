@@ -138,13 +138,13 @@ class TownTest {
         var shop = at("shop", 1, 1, 1);
         var homeA = at("housing_module", 0, 1, 1);
         var homeB = at("housing_module", 1, 0, 1);
-        assertThat(town(shop, at("regolith_mine", 2, 2, 1)).income()).isEqualTo(3 + 12);
-        assertThat(town(shop).income()).isEqualTo(4);
-        assertThat(town(shop, homeA).income()).isEqualTo(6);
-        assertThat(town(shop, homeA, homeB).income()).isEqualTo(7);
-        assertThat(town(shop, homeA, homeB, at("park", 2, 1, 1)).income()).isEqualTo(9);
-        assertThat(town(at("shop", 1, 1, 2), homeA).income()).isEqualTo(12);
-        assertThat(town(at("restaurant", 1, 1, 1), homeA).income()).isEqualTo(10);
+        assertThat(town(shop, at("regolith_mine", 2, 2, 1)).income()).isEqualTo(5 + 18);
+        assertThat(town(shop).income()).isEqualTo(7);
+        assertThat(town(shop, homeA).income()).isEqualTo(10);
+        assertThat(town(shop, homeA, homeB).income()).isEqualTo(12);
+        assertThat(town(shop, homeA, homeB, at("park", 2, 1, 1)).income()).isEqualTo(15);
+        assertThat(town(at("shop", 1, 1, 2), homeA).income()).isEqualTo(20);
+        assertThat(town(at("restaurant", 1, 1, 1), homeA).income()).isEqualTo(18);
     }
 
     @Test

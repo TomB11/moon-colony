@@ -1,9 +1,9 @@
 # Level 1: koniec, údržba, dosah budov a živšie mesto
 
-Stav: čaká na schválenie.
+Stav: schválené.
 
-Značky: **[T]** rozhodol Tomáš, **[N]** návrh, ktorý ešte môže zmeniť. Čísla označené * sú prvý odhad a doladí ich
-simulátor.
+Značky: **[T]** rozhodol Tomáš, **[N]** návrh, ktorý ešte môže zmeniť. Čísla označené * sú už po
+vyvážení simulátorom.
 
 Nadväzuje na [misie, domy, hviezdičky a kancelárie](2027-01-01-missions-homes-stars-offices-design.md). Kde sa líšia,
 platí tento dokument: mení časť 1 (susedia), časť 2 (príjem a poistka) a časť 6 (obrazovka).
@@ -63,16 +63,16 @@ Platí sa každý deň za každú budovu okrem City Hall. Úroveň 2 stojí dvoj
 
 | Budova | Zárobok za deň | Údržba za deň* |
 |---|---|---|
-| Dom | – | 1 |
-| Solárna elektráreň, vodné čerpadlo | – | 2 |
-| Park | – | 1 |
-| Škola | – | 5 |
-| Obchod | 6* | 3 |
-| Reštaurácia | 10* | 6 |
-| Baňa na regolit | 12* | 4 |
-| Malá kancelária | 30* | 12 |
-| Kancelárska veža | 70* | 28 |
-| Centrála firmy | 150* | 60 |
+| Dom | – | 2 |
+| Solárna elektráreň, vodné čerpadlo | – | 3 |
+| Park | – | 2 |
+| Škola | – | 8 |
+| Obchod | 10* | 5 |
+| Reštaurácia | 18* | 9 |
+| Baňa na regolit | 18* | 4 |
+| Malá kancelária | 50* | 25 |
+| Kancelárska veža | 120* | 60 |
+| Centrála firmy | 260* | 130 |
 
 - Údržbu nemenia hviezdičky ani nedostatok elektriny a vody. Tie znižujú len zárobok.
 - **Zásada pre vyváženie:** podnik s 1 hviezdičkou prerába alebo nezarába nič, s 3 hviezdičkami je ziskový.
@@ -98,14 +98,14 @@ Platí sa každý deň za každú budovu okrem City Hall. Úroveň 2 stojí dvoj
 
 - aspoň 90 kolonistov*
 - morálku aspoň 70*
-- čistý príjem aspoň 150 za deň*
+- čistý príjem aspoň 250 za deň*
 - žiadny nedostatok elektriny a vody
 
 Vyhodnocuje sa na konci každého dňa. Nesplnený deň počítadlo vynuluje a hra napíše, čo chýbalo. Skúška sa dá opakovať
 bez obmedzenia, prehrať sa nedá. [N]
 
 **Obrazovka po splnení:** „Level 1 splnený“, počet dní, počet kolonistov, morálka, čistý príjem a 1 až 3 hviezdy.
-- 3 hviezdy dostane hráč rýchlejší ako vyvážený hráč v simulátore, 2 hviezdy hráč do 1,5-násobku jeho času, 1 hviezdu
+- 3 hviezdy dostane hráč, ktorý skončí do 175. dňa ako vyvážený hráč v simulátore, 2 hviezdy do 260. dňa, 1 hviezdu
   každý ostatný. [N] Hranice sú na obrazovke napísané.
 - Tlačidlá: **Hrať ďalej** a **Nová hra**. Nová hra sa opýta na potvrdenie, lebo nahradí uloženú kolóniu.
 - Hra sa na obrazovke pozastaví. Ukáže sa raz, výsledok potom ostane v menu a pri názve hry.

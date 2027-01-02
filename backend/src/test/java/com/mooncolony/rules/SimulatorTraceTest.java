@@ -22,7 +22,7 @@ class SimulatorTraceTest {
             new ReleaseLimits(9, 5, Set.of("school", "small_office", "office_tower", "company_hq")));
 
     @ParameterizedTest
-    @ValueSource(strings = {"balanced", "compact", "careless", "crisis"})
+    @ValueSource(strings = {"balanced", "compact", "careless", "offices", "crisis"})
     void playsTheSameGameAsTheSimulator(String scenario) throws IOException {
         var colony = rules.newColony(UUID.randomUUID());
         int days = 0;
@@ -38,10 +38,11 @@ class SimulatorTraceTest {
             days++;
             assertThat(new double[] {colony.day(), colony.money(), colony.colonists(), rules.stats(colony).morale(),
                     colony.grid(), colony.shortagePenalty(), colony.daysWithoutShortage(), colony.mission(),
-                    colony.emergencyUsed() ? 1 : 0})
+                    colony.emergencyUsed() ? 1 : 0, colony.examDays(),
+                    colony.finishedDay() == null ? 0 : colony.finishedDay()})
                     .as("day %s", f[1])
                     .containsExactly(new double[] {num(f[1]), num(f[3]), num(f[4]), num(f[5]), num(f[6]), num(f[7]),
-                            num(f[8]), num(f[9]), num(f[10])}, org.assertj.core.data.Offset.offset(0.05));
+                            num(f[8]), num(f[9]), num(f[10]), num(f[11]), num(f[12])}, org.assertj.core.data.Offset.offset(0.05));
         }
         assertThat(days).isGreaterThan(80);
     }

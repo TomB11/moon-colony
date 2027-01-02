@@ -59,12 +59,12 @@ class ColonyRulesTest {
     @Test
     void officeEarnsByItsCompanions() {
         var office = at("small_office", 1, 1);
-        assertThat(rules.contribution(town(0, 5, 7, office), office).income()).isEqualTo(22);
+        assertThat(rules.contribution(town(0, 5, 7, office), office).income()).isEqualTo(37);
         var busy = town(0, 5, 7, office, at("restaurant", 0, 1), at("park", 1, 0), at("shop", 1, 2),
                 at("solar_plant", -2, -2));
         assertThat(rules.stars(busy, office).count()).isEqualTo(5);
         assertThat(rules.stars(busy, at("restaurant", 0, 1)).companions()).isEqualTo(1);
-        assertThat(rules.stats(busy).income()).isEqualTo(Math.floor(45 + 10 + 4.5));
+        assertThat(rules.stats(busy).income()).isEqualTo(Math.floor(75 + 18 + 7.5));
     }
 
     @Test
@@ -122,8 +122,8 @@ class ColonyRulesTest {
         var town = town(1000, 5, 5, at("regolith_mine", 0, -2));
         var mines = rules.previewPlots(town, "regolith_mine");
         assertThat(mines).hasSize(25);
-        assertThat(on(mines, 1, -2).effect().income()).isEqualTo(Math.floor(2 * 13.2) - 12);
-        assertThat(on(mines, 1, -2).effect().industryTogether()).isEqualTo(2);
+        assertThat(on(mines, 1, -2).effect().income()).isEqualTo(Math.floor(2 * 19.8) - 18);
+        assertThat(on(mines, 1, -2).effect().industryTogether()).isEqualTo(3);
         assertThat(on(mines, 1, 1).tooCloseTo()).isEqualTo("city_hall");
         assertThat(on(mines, 0, 0).refusal()).isEqualTo(Code.PLOT_TAKEN);
         assertThat(on(rules.previewPlots(town, "solar_plant"), 1, -1).effect().electricity()).isEqualTo(10);
@@ -257,8 +257,8 @@ class ColonyRulesTest {
     @Test
     void upkeepGrowsWithLevelAndCityHallIsFree() {
         assertThat(rules.stats(town(0, 5, 5)).upkeep()).isZero();
-        assertThat(rules.stats(town(0, 5, 5, at("shop", 1, 1), at("housing_module", 1, 0))).upkeep()).isEqualTo(4);
-        assertThat(rules.stats(town(0, 5, 5, new PlacedBuilding("shop", 1, 1, 3))).upkeep()).isEqualTo(9);
+        assertThat(rules.stats(town(0, 5, 5, at("shop", 1, 1), at("housing_module", 1, 0))).upkeep()).isEqualTo(7);
+        assertThat(rules.stats(town(0, 5, 5, new PlacedBuilding("shop", 1, 1, 3))).upkeep()).isEqualTo(15);
     }
 
     @Test
@@ -268,13 +268,13 @@ class ColonyRulesTest {
                 at("regolith_mine", 3, -3));
         var stats = rules.stats(mines);
         assertThat(stats.shortage()).isTrue();
-        assertThat(stats.income()).isEqualTo(18);
+        assertThat(stats.income()).isEqualTo(27);
         assertThat(stats.upkeep()).isEqualTo(12);
-        assertThat(stats.net()).isEqualTo(6);
-        assertThat(rules.advanceDay(mines).money()).isEqualTo(106);
+        assertThat(stats.net()).isEqualTo(15);
+        assertThat(rules.advanceDay(mines).money()).isEqualTo(115);
     }
 
-    /** Six parks far apart: nothing comes in and 6 goes out each day. */
+    /** Six parks far apart: nothing comes in and, with the supplies, 18 goes out each day. */
     private static Colony parks(double money, double penalty) {
         var t = town(money, 0, 7, at("park", 3, 3), at("park", 3, 1), at("park", 3, -1), at("park", -3, 3),
                 at("park", -3, 1), at("park", -3, -1), new PlacedBuilding("solar_plant", 0, 3, 1),
@@ -284,17 +284,17 @@ class ColonyRulesTest {
 
     @Test
     void moneyStopsAtZero() {
-        assertThat(rules.stats(parks(15, 0)).net()).isEqualTo(-10);
-        assertThat(rules.advanceDay(parks(15, 0)).money()).isEqualTo(5);
+        assertThat(rules.stats(parks(20, 0)).net()).isEqualTo(-18);
+        assertThat(rules.advanceDay(parks(20, 0)).money()).isEqualTo(2);
         assertThat(rules.advanceDay(parks(5, 0)).money()).isZero();
     }
 
     @Test
     void anUnpaidDayLowersMoraleAndBreaksCalmDays() {
-        var paid = rules.advanceDay(parks(10, 0));
+        var paid = rules.advanceDay(parks(18, 0));
         assertThat(paid.shortagePenalty()).isZero();
         assertThat(paid.daysWithoutShortage()).isEqualTo(5);
-        var unpaid = rules.advanceDay(parks(9, 0));
+        var unpaid = rules.advanceDay(parks(17, 0));
         assertThat(unpaid.shortagePenalty()).isEqualTo(-2);
         assertThat(unpaid.daysWithoutShortage()).isZero();
         assertThat(rules.advanceDay(parks(0, -30)).shortagePenalty()).isEqualTo(-30);
@@ -315,8 +315,8 @@ class ColonyRulesTest {
 
     @Test
     void saysHowLongMoneyLasts() {
-        assertThat(rules.stats(parks(35, 0)).moneyLastsDays()).isEqualTo(3);
-        assertThat(rules.stats(parks(35, 0)).unpaid()).isFalse();
+        assertThat(rules.stats(parks(60, 0)).moneyLastsDays()).isEqualTo(3);
+        assertThat(rules.stats(parks(60, 0)).unpaid()).isFalse();
         assertThat(rules.stats(parks(9, 0)).moneyLastsDays()).isZero();
         assertThat(rules.stats(parks(9, 0)).unpaid()).isTrue();
         assertThat(rules.stats(town(0, 5, 5)).moneyLastsDays()).isNull();
@@ -336,9 +336,9 @@ class ColonyRulesTest {
     @Test
     void previewsTellTheUpkeep() {
         var colony = town(1000, 5, 5, at("shop", 1, 1));
-        assertThat(on(rules.previewPlots(colony, "park"), 2, 2).effect().upkeep()).isEqualTo(-1);
-        assertThat(rules.previewUpgrade(colony, at("shop", 1, 1)).effect().upkeep()).isEqualTo(-3);
-        assertThat(rules.contribution(colony, at("shop", 1, 1)).upkeep()).isEqualTo(-3);
+        assertThat(on(rules.previewPlots(colony, "park"), 2, 2).effect().upkeep()).isEqualTo(-2);
+        assertThat(rules.previewUpgrade(colony, at("shop", 1, 1)).effect().upkeep()).isEqualTo(-5);
+        assertThat(rules.contribution(colony, at("shop", 1, 1)).upkeep()).isEqualTo(-5);
     }
 
     @Test
@@ -346,7 +346,7 @@ class ColonyRulesTest {
         var shop = at("shop", 1, 1);
         var gives = rules.contribution(town(0, 10, 5, shop, at("housing_module", 1, 0)), shop);
         assertThat(gives.morale()).isEqualTo(25);
-        assertThat(gives.income()).isEqualTo(6);
+        assertThat(gives.income()).isEqualTo(10);
     }
 
     @Test

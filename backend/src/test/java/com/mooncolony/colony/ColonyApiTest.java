@@ -61,7 +61,7 @@ class ColonyApiTest {
 
         mvc.perform(get(colony)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.day").value(1))
-                .andExpect(jsonPath("$.money").value(800 - 100 - 125 - 1))
+                .andExpect(jsonPath("$.money").value(800 - 100 - 125 - 2))
                 .andExpect(jsonPath("$.colonists").value(5))
                 .andExpect(jsonPath("$.buildings", hasSize(2)))
                 .andExpect(jsonPath("$.stats.electricity.balance").value(8))
@@ -101,7 +101,7 @@ class ColonyApiTest {
         }
         mvc.perform(get(colony)).andExpect(jsonPath("$.day").value(1))
                 .andExpect(jsonPath("$.missionsDone").value(1))
-                .andExpect(jsonPath("$.money").value(748))
+                .andExpect(jsonPath("$.money").value(746))
                 .andExpect(jsonPath("$.mission.number").value(2));
     }
 
@@ -117,7 +117,7 @@ class ColonyApiTest {
         set("mission = 0, money = 0");
         send(post(colony + "/days"), "{\"fromDay\":0}").andExpect(status().isOk());
         mvc.perform(get(colony)).andExpect(jsonPath("$.missionsDone").value(4))
-                .andExpect(jsonPath("$.money").value(750 + 18 - 13));
+                .andExpect(jsonPath("$.money").value(750 + 28 - 19));
     }
 
     @Test
@@ -245,7 +245,7 @@ class ColonyApiTest {
     void showsWhereABuildingMayStandAndWhatItWouldDo() throws Exception {
         mvc.perform(get(colony + "/plots/regolith_mine")).andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(25)))
-                .andExpect(jsonPath("$[0].effect.income").value(12))
+                .andExpect(jsonPath("$[0].effect.income").value(18))
                 .andExpect(jsonPath("$[6].refusal").value("TOO_CLOSE"))
                 .andExpect(jsonPath("$[6].tooCloseTo").value("city_hall"));
     }

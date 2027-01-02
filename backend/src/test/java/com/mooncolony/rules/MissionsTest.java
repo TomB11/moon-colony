@@ -126,13 +126,13 @@ class MissionsTest {
 
     @Test
     void emergencyComesOnceWhenTheColonyLosesMoney() {
-        // The shop earns 4 and costs 3, the park costs 1 and the pump 2.
+        // The shop earns 7 and costs 5, the park costs 2 and the pump 3.
         var losing = colony(100, 5, balance.missions().size(), at("shop", 1, 1, 1), at("park", -2, -2, 1),
                 at("water_pump", 2, -2, 1));
         assertThat(rules.stats(losing).income()).isPositive();
         var saved = rules.advanceDay(losing);
-        assertThat(saved.money()).isEqualTo(398);
-        assertThat(rules.advanceDay(saved).money()).isEqualTo(396);
+        assertThat(saved.money()).isEqualTo(397);
+        assertThat(rules.advanceDay(saved).money()).isEqualTo(394);
     }
 
     @Test
@@ -152,7 +152,7 @@ class MissionsTest {
 
     private static final int EXAM = 16;
 
-    /** Offices that earn {@code 3 * 75} beside a park, and a home with a shop and a school: morale 70. */
+    /** Offices that earn {@code 3 * 260} beside a park, and a home with a shop and a school: morale 70. */
     private static Colony examTown(int colonists, int examDays) {
         var town = List.of(at("city_hall", 0, 0, 3), at("housing_module", 1, 1, 1), at("shop", 1, 2, 1),
                 at("school", 1, 0, 1), at("company_hq", -2, 2, 1), at("restaurant", -2, 3, 1), at("park", -2, 1, 1),
