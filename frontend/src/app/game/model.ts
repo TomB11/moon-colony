@@ -12,6 +12,8 @@ export interface BuildingType {
   unlock: number;
   cost: number;
   income: number;
+  /** Paid every day. */
+  upkeep: number;
   electricity: number;
   water: number;
   housing: number;
@@ -27,6 +29,10 @@ export interface Game {
   demolishRefund: number;
   buildings: BuildingType[];
   missions: { id: string; reward: number }[];
+  /** For each building with an influence, the plots it reaches at level 1, 2 and 3, counted from where it stands. */
+  reach: Record<string, Plot[][]>;
+  /** The last day on which the level can be finished for that many stars. */
+  level: { threeStarsDay: number; twoStarsDay: number };
 }
 
 export interface Plot {
@@ -51,7 +57,7 @@ export interface PlacedBuilding extends Plot {
 /** How the people of one home feel. The figures after the lists are the parts of morale. */
 export interface HomeMood {
   morale: number;
-  /** Buildings they ask for, and those of them that do not stand right beside the home. */
+  /** Buildings they ask for, and those of them whose reach the home is not in. */
   wants: string[];
   missing: string[];
   services: number;
@@ -82,6 +88,8 @@ export interface NeighbourChange extends Plot {
 /** A change to the daily figures. The fields after morale say which part comes from mines. */
 export interface Effect {
   income: number;
+  /** Zero or less. */
+  upkeep: number;
   housing: number;
   electricity: number;
   water: number;
@@ -123,7 +131,7 @@ export interface PlotPreview extends Plot {
 }
 
 export interface Progress {
-  kind: 'HAS' | 'COLONISTS' | 'MORALE' | 'CITY_HALL' | 'GRID' | 'HOME' | 'STARS';
+  kind: 'HAS' | 'COLONISTS' | 'MORALE' | 'CITY_HALL' | 'GRID' | 'HOME' | 'STARS' | 'INCOME' | 'SUPPLY' | 'DAYS';
   have: number;
   need: number;
 }
@@ -164,7 +172,14 @@ export interface ColonyStats {
   morale: number;
   /** `missing` says how many homes ask in vain for each building. */
   homes: { total: number; satisfied: number; missing: Record<string, number> };
+  /** What buildings earn a day, what they all cost, and the difference. */
   income: number;
+  upkeep: number;
+  net: number;
+  /** Null unless the town is losing money. */
+  moneyLastsDays: number | null;
+  /** Whether there was not enough money for the upkeep. */
+  unpaid: boolean;
   housing: number;
   shortage: boolean;
   arrivalsPerDay: number;
@@ -182,6 +197,8 @@ export interface Colony {
   /** Null when all missions are done. */
   mission: Mission | null;
   missionsDone: number;
+  /** Set once the level is finished. */
+  finish: { day: number; stars: number; seen: boolean } | null;
   /** Whether Earth has sent its only emergency delivery. */
   emergencyUsed: boolean;
   buildings: PlacedBuilding[];

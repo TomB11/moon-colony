@@ -134,7 +134,7 @@ export class ExpansionCard {
     if (this.store.mostMissing().length) return 'adviceMissing';
     if (stats.morale < 50) return 'adviceMorale';
     if (!goal.colonistsMet && stats.arrivalsStatus === 'NO_HOUSING') return 'adviceHousing';
-    if (stats.income === 0) return 'adviceMoney';
+    if (stats.net <= 0) return 'adviceMoney';
     if (!goal.moraleMet) return 'adviceMorale';
     return 'adviceWait';
   }

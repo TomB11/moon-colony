@@ -172,7 +172,7 @@ export class GameStore {
   async expand(): Promise<void> {
     const gridBefore = this.colony()?.grid;
     this.chooseBlueprint(null);
-    await this.change((id) => this.api.expand(id));
+    await this.change((id, colony) => this.api.expand(id, colony.grid));
     if (this.colony()?.grid !== gridBefore) {
       this.expanding.set(true);
       this.scheduleDay();

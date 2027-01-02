@@ -2,13 +2,13 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, inject } from
 import { GameStore } from '../game/game-store';
 import { BuildingType } from '../game/model';
 import { Texts } from '../game/texts';
-import { Icon } from './icon';
+import { Amount } from './amount';
 import { Portraits } from './portraits';
 
 /** The buildings to choose from, each with its picture and price. */
 @Component({
   selector: 'mc-build-menu',
-  imports: [Icon],
+  imports: [Amount],
   host: { '(wheel)': 'scroll($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -25,7 +25,7 @@ import { Portraits } from './portraits';
         >
           <img [src]="portraits.all()[type.id]" alt="" width="124" height="84" />
           <span class="name">{{ texts.name(type) }}</span>
-          <span class="cost"><mc-icon name="money" />{{ texts.number(type.cost) }}</span>
+          <mc-amount icon="money" [value]="-type.cost" />
         </button>
       }
     </div>

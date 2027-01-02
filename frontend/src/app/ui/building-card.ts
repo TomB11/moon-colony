@@ -3,19 +3,19 @@ import { GameStore } from '../game/game-store';
 import { BuildingType, CITY_HALL, Condition, Effect, NeighbourChange, Plot } from '../game/model';
 import { TextKey, Texts } from '../game/texts';
 import { Verdict, verdict } from '../game/verdict';
+import { Amount } from './amount';
 import { Icon, IconName } from './icon';
 import { Stars } from './stars';
 
 interface Row {
   icon: IconName;
   label: string;
-  value: string;
-  good: boolean;
+  value: number;
   /** The figure after an upgrade. */
-  next?: string;
+  next?: number;
 }
 
-const FIGURES = ['income', 'housing', 'electricity', 'water'] as const;
+const FIGURES = ['income', 'upkeep', 'housing', 'electricity', 'water'] as const;
 type Figure = (typeof FIGURES)[number];
 
 const REASONS: { field: keyof Effect; key: TextKey; icon: IconName }[] = [
@@ -29,7 +29,6 @@ const LEGEND: { kind: Verdict; key: TextKey }[] = [
   { kind: 'banned', key: 'plotBanned' },
 ];
 
-/** What a building does: before it is built, or when the player picks one that already stands. */
 /** Which neighbours give a star, as the rules of the stars in balance.json say. Offices share one text. */
 const BESIDE: Record<string, TextKey> = {
   shop: 'besideShop',
@@ -37,9 +36,10 @@ const BESIDE: Record<string, TextKey> = {
   park: 'besidePark',
 };
 
+/** What a building does: before it is built, or when the player picks one that already stands. */
 @Component({
   selector: 'mc-building-card',
-  imports: [Icon, Stars],
+  imports: [Amount, Icon, Stars],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (type(); as type) {
@@ -53,9 +53,7 @@ const BESIDE: Record<string, TextKey> = {
         @if (standing(); as standing) {
           <p class="level">{{ texts.get('level', { n: standing.level, max: topLevel() }) }}</p>
         } @else {
-          <p class="price">
-            <mc-icon name="money" />{{ texts.get('cost') }} <strong>{{ texts.number(type.cost) }}</strong>
-          </p>
+          <p class="price"><mc-icon name="money" />{{ texts.get('cost') }} <mc-amount [value]="-type.cost" /></p>
         }
         <p class="heading">{{ heading() }}</p>
         <ul class="figures">
@@ -63,9 +61,9 @@ const BESIDE: Record<string, TextKey> = {
             <li>
               <mc-icon [name]="effect.icon" />
               <span>{{ effect.label }}</span>
-              <strong [class.good]="effect.good" [class.bad]="!effect.good">{{ effect.value }}</strong>
-              @if (effect.next) {
-                <strong class="next" [class.good]="effect.good" [class.bad]="!effect.good">{{ effect.next }}</strong>
+              <mc-amount [value]="effect.value" />
+              @if (effect.next !== undefined) {
+                <b class="next"><mc-amount [value]="effect.next" /></b>
               }
             </li>
           }
@@ -75,15 +73,20 @@ const BESIDE: Record<string, TextKey> = {
             @for (reason of reasons(); track reason.key) {
               <li>
                 <span>{{ texts.get(reason.key) }}</span>
-                <span class="amount" [class.good]="reason.good" [class.bad]="!reason.good">
-                  <mc-icon [name]="reason.icon" />{{ reason.value }}
-                </span>
+                <mc-amount [icon]="reason.icon" [value]="reason.value" />
               </li>
             }
           </ul>
         }
         @if (home(); as home) {
-          <p class="title">{{ texts.get('homeTitle', { n: texts.number(home.morale) }) }}</p>
+          <p class="title">
+            {{ texts.get('homeTitle', { n: texts.number(home.morale) }) }}
+            @if (moodAfter(); as after) {
+              <span class="after" [class.good]="after.change > 0" [class.bad]="after.change < 0">
+                → {{ texts.number(after.morale) }}
+              </span>
+            }
+          </p>
           <ul class="wants">
             @for (want of wants(); track want.name) {
               <li [class.met]="want.met"><mc-icon [name]="want.met ? 'check' : 'missing'" />{{ want.name }}</li>
@@ -101,7 +104,7 @@ const BESIDE: Record<string, TextKey> = {
             @for (part of parts(); track part.key) {
               <li>
                 <span>{{ texts.get(part.key) }}</span>
-                <strong [class.good]="part.good" [class.bad]="!part.good">{{ part.value }}</strong>
+                <mc-amount [value]="part.value" />
               </li>
             }
           </ul>
@@ -113,7 +116,10 @@ const BESIDE: Record<string, TextKey> = {
           <p class="heading">{{ texts.get('neighboursTitle') }}</p>
           <ul class="reasons">
             @for (change of neighbours(); track change.key) {
-              <li [class.good]="change.good" [class.bad]="!change.good">{{ change.text }}</li>
+              <li>
+                <span>{{ change.text }}</span>
+                <mc-amount [value]="change.by" />
+              </li>
             }
           </ul>
         }
@@ -233,7 +239,7 @@ const BESIDE: Record<string, TextKey> = {
       width: 20px;
       height: 20px;
     }
-    .price strong {
+    .price mc-amount {
       margin-left: auto;
     }
     .heading {
@@ -278,13 +284,6 @@ const BESIDE: Record<string, TextKey> = {
       border: 0;
       padding-top: 0;
     }
-    li .amount {
-      display: inline-flex;
-      flex: none;
-      align-items: center;
-      gap: 3px;
-    }
-    .amount mc-icon,
     .conditions mc-icon {
       width: 17px;
       height: 17px;
@@ -371,7 +370,9 @@ export class BuildingCard {
 
   /** What the building gives now, or would give on the plot the player points at. */
   private readonly gives = computed<Record<Figure, number> & Partial<Effect>>(
-    () => this.standing()?.gives ?? this.store.pointedPreview()?.effect ?? this.type()!,
+    () =>
+      this.standing()?.gives ??
+      this.store.pointedPreview()?.effect ?? { ...this.type()!, upkeep: -this.type()!.upkeep },
   );
 
   protected readonly effects = computed<Row[]>(() => {
@@ -381,18 +382,33 @@ export class BuildingCard {
     }
     const gives = this.gives();
     const change = this.upgrade()?.effect;
-    return FIGURES.filter((key) => type[key] || gives[key] || change?.[key]).map((key): Row => ({
-      icon: key,
+    const row = (icon: IconName, key: TextKey, value: number, added?: number): Row => ({
+      icon,
       label: this.texts.get(key),
-      value: this.texts.signed(gives[key]) || '0',
-      good: (gives[key] || type[key]) > 0,
-      next: change && this.texts.signed(gives[key] + change[key]),
-    }));
+      value,
+      next: added === undefined ? undefined : value + added,
+    });
+    const rows = FIGURES.filter((key) => type[key] || gives[key] || change?.[key]).map((key) =>
+      row(key === 'upkeep' ? 'money' : key, key, gives[key], change?.[key]),
+    );
+    if (type.income) {
+      const added = change && change.income + change.upkeep;
+      rows.splice(2, 0, row('income', 'result', gives.income + gives.upkeep, added));
+    }
+    return rows;
   });
 
   /** The mood and the stars of the building, or what it would have on the plot the player points at. */
   protected readonly home = computed(() => (this.standing() ?? this.store.pointedPreview())?.home ?? null);
   protected readonly stars = computed(() => (this.standing() ?? this.store.pointedPreview())?.stars ?? null);
+
+  /** Shown when the upgrade would change how the people of this home feel. */
+  protected readonly moodAfter = computed(() => {
+    const [now, after] = [this.standing()?.home, this.upgrade()?.home];
+    return now && after && after.morale !== now.morale
+      ? { morale: after.morale, change: after.morale - now.morale }
+      : null;
+  });
 
   protected readonly wants = computed(() => {
     const home = this.home();
@@ -411,9 +427,7 @@ export class BuildingCard {
       ['starsHomes', stars?.homes],
       [BESIDE[this.type()?.id ?? ''] ?? 'besideOffice', stars?.companions],
     ];
-    return parts.flatMap(([key, amount]) =>
-      amount ? [{ key, value: this.texts.signed(amount), good: amount > 0 }] : [],
-    );
+    return parts.flatMap(([key, value]) => (value ? [{ key, value }] : []));
   });
 
   /** Standing buildings that would feel the new building or the upgrade. */
@@ -435,8 +449,8 @@ export class BuildingCard {
   protected readonly reasons = computed(() => {
     const gives = this.type() && this.gives();
     return REASONS.flatMap(({ field, key, icon }) => {
-      const amount = gives?.[field] ?? 0;
-      return amount ? [{ key, icon, value: this.texts.signed(amount), good: amount > 0 }] : [];
+      const value = gives?.[field] ?? 0;
+      return value ? [{ key, icon, value }] : [];
     });
   });
 
@@ -508,7 +522,7 @@ export class BuildingCard {
         ? (['moraleChange', moraleFrom, moraleTo] as const)
         : (['starsChange', starsFrom ?? 0, starsTo ?? 0] as const);
     const values = { name: this.nameOf(type), from: this.texts.number(from), to: this.texts.number(to) };
-    return { key: `${row},${col}`, good: to > from, text: this.texts.get(key, values) };
+    return { key: `${row},${col}`, by: to - from, text: this.texts.get(key, values) };
   }
 
   private describe({ kind, need, have, of, later }: Condition): string {

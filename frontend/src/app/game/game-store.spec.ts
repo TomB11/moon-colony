@@ -140,6 +140,7 @@ describe('GameStore', () => {
     await startPlaying();
     expect(store.buildable()).toEqual([SHOP]);
     await store.expand();
+    expect(api.expand).toHaveBeenCalledWith('moon', 5);
     expect(store.buildable()).toEqual([SHOP, OFFICE]);
   });
 

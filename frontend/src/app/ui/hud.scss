@@ -112,7 +112,8 @@ h1 {
   gap: 5px;
   white-space: nowrap;
 
-  strong {
+  strong,
+  mc-amount {
     font-size: 21px;
     font-weight: 600;
     line-height: 1.15;
@@ -123,6 +124,23 @@ h1 {
     color: var(--text-soft);
     font-size: 13px;
   }
+}
+
+.parts {
+  display: flex;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.1;
+}
+
+.alert {
+  grid-column: 1 / -1;
+  justify-self: center;
+  max-width: 560px;
+  padding: 7px 14px;
+  border-color: var(--bad);
+  background: var(--panel-solid);
+  font-weight: 500;
 }
 
 .bar {
@@ -252,8 +270,19 @@ h1 {
     text-overflow: ellipsis;
   }
 
-  .figure strong {
+  .figure strong,
+  .figure mc-amount {
     font-size: 17px;
+  }
+
+  .parts {
+    gap: 5px;
+    font-size: 11px;
+  }
+
+  .alert {
+    padding: 5px 10px;
+    font-size: 13px;
   }
 
   li div {
