@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { GameStore } from '../game/game-store';
 import { BuildingType, CITY_HALL, Condition, Effect, NeighbourChange, Plot } from '../game/model';
+import { ReachTint } from '../game/reach';
 import { TextKey, Texts } from '../game/texts';
 import { Verdict, verdict } from '../game/verdict';
 import { Amount } from './amount';
@@ -27,6 +28,13 @@ const LEGEND: { kind: Verdict; key: TextKey }[] = [
   { kind: 'better', key: 'plotBetter' },
   { kind: 'worse', key: 'plotWorse' },
   { kind: 'banned', key: 'plotBanned' },
+];
+
+const REACH: { tint: ReachTint; key: TextKey }[] = [
+  { tint: 'help', key: 'reachHelp' },
+  { tint: 'harm', key: 'reachHarm' },
+  { tint: 'helpNext', key: 'reachNext' },
+  { tint: 'harmNext', key: 'reachNext' },
 ];
 
 /** Which neighbours give a star, as the rules of the stars in balance.json say. Offices share one text. */
@@ -111,6 +119,13 @@ const BESIDE: Record<string, TextKey> = {
         }
         @if (home()?.missing?.length) {
           <p class="soft">{{ texts.get('missingHint') }}</p>
+        }
+        @if (reach().length) {
+          <ul class="legend">
+            @for (entry of reach(); track entry.tint) {
+              <li><i [class]="entry.tint"></i>{{ texts.get(entry.key) }}</li>
+            }
+          </ul>
         }
         @if (neighbours().length) {
           <p class="heading">{{ texts.get('neighboursTitle') }}</p>
@@ -315,6 +330,24 @@ const BESIDE: Record<string, TextKey> = {
     .legend .banned {
       background: #a8382f;
     }
+    .legend .help,
+    .legend .helpNext {
+      border: 2px solid var(--good);
+    }
+    .legend .harm,
+    .legend .harmNext {
+      border: 2px solid var(--bad);
+    }
+    .legend .help {
+      background: rgb(79 214 122 / 45%);
+    }
+    .legend .harm {
+      background: rgb(255 117 102 / 45%);
+    }
+    .legend .helpNext,
+    .legend .harmNext {
+      border-style: dashed;
+    }
     .note {
       margin-top: 10px;
     }
@@ -486,6 +519,12 @@ export class BuildingCard {
   protected readonly legend = computed(() => {
     const shown = new Set(this.store.plotPreviews().map(verdict));
     return LEGEND.filter(({ kind }) => shown.has(kind));
+  });
+
+  /** What the frames on the ground around the building mean. */
+  protected readonly reach = computed(() => {
+    const shown = new Set(this.store.reach().map(({ tint }) => tint));
+    return REACH.filter(({ tint }) => shown.has(tint));
   });
 
   protected readonly refund = computed(() => {

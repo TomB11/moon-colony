@@ -12,6 +12,7 @@ import {
   buildingAt,
   samePlot,
 } from './model';
+import { reachTints } from './reach';
 
 const STORAGE_KEY = 'moon-colony.colony-id';
 /** How long money from Earth is celebrated, in milliseconds. */
@@ -70,6 +71,21 @@ export class GameStore {
     const colony = this.colony();
     const plot = this.selectedPlot();
     return (colony && plot && buildingAt(colony, plot)) ?? null;
+  });
+
+  /** The ground that the picked building changes, or that the chosen one would change on the pointed plot. */
+  readonly reach = computed(() => {
+    const [game, colony, blueprint] = [this.game(), this.colony(), this.blueprint()];
+    if (!game || !colony) {
+      return [];
+    }
+    if (blueprint) {
+      const plot = this.pointedPreview();
+      return plot && !plot.refusal ? reachTints(game, colony, plot, blueprint, 1, false) : [];
+    }
+    const building = this.selectedBuilding();
+    const type = building && this.type(building.type);
+    return type ? reachTints(game, colony, building, type, building.level, true) : [];
   });
 
   /** What the player can choose from under the present dome. */

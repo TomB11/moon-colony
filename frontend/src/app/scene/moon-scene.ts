@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PlacedBuilding, Plot } from '../game/model';
+import { ReachTint } from '../game/reach';
 import { Verdict } from '../game/verdict';
 import { BuildingModel, createBuilding } from './building-models';
 import { Colonists } from './colonists';
@@ -9,6 +10,7 @@ import { disposeModel, setPower } from './kit';
 import { Landing, Shot } from './landing';
 import { addLight } from './light';
 import { MOON_RADIUS, createMoon } from './moon';
+import { ReachMarks } from './reach-marks';
 import { Sky } from './sky';
 
 const FIELD_OF_VIEW = 28;
@@ -61,6 +63,7 @@ export class MoonScene {
   private readonly town = new THREE.Group();
   private readonly standing = new Map<string, Standing>();
   private readonly cursor = createCursor();
+  private readonly reach = new ReachMarks();
 
   private grid = 0;
   private zoom = 1;
@@ -81,7 +84,8 @@ export class MoonScene {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.castShadows(addLight(this.renderer, this.scene));
 
-    this.scene.add(this.sky.object, createMoon(), this.dome.object, this.colonists.object, this.town, this.cursor);
+    this.scene.add(this.sky.object, createMoon(), this.dome.object, this.colonists.object);
+    this.scene.add(this.town, this.reach.object, this.cursor);
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enablePan = false;
@@ -224,6 +228,11 @@ export class MoonScene {
   /** Colours the plots by how well they suit the chosen building; an empty list clears them. */
   tintPlots(plots: (Plot & { verdict: Verdict })[]): void {
     this.dome.tint(new Map(plots.map((p) => [`${p.row},${p.col}`, PLOT_TINTS[p.verdict]])));
+  }
+
+  /** Marks the plots a building helps or harms; an empty list clears them. */
+  showReach(plots: (Plot & { tint: ReachTint })[]): void {
+    this.reach.show(plots);
   }
 
   /** Marks a plot. With a blueprint, the building is shown standing there in outline colour. */

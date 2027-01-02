@@ -135,6 +135,7 @@ export class ColonyMap {
       this.scene()?.showCursor(plot, blueprint?.id ?? null, allowed);
     });
     effect(() => this.scene()?.tintPlots(this.store.plotPreviews().map((p) => ({ ...p, verdict: verdict(p) }))));
+    effect(() => this.scene()?.showReach(this.store.reach()));
     effect(() => {
       const scene = this.scene();
       if (!this.store.landing()) {
