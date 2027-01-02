@@ -89,11 +89,24 @@ export class ModelKit {
     const group = new THREE.Group();
     for (const [finish, parts] of this.parts) {
       const mesh = new THREE.Mesh(mergeGeometries(parts), FINISHES[finish]);
+      mesh.name = finish;
       mesh.castShadow = mesh.receiveShadow = true;
       group.add(mesh);
     }
     return group;
   }
+}
+
+/** One drawing of a model that can stand in many places; each layer is named after its material. */
+export function instanced(model: THREE.Group, most: number): THREE.InstancedMesh[] {
+  return (model.children as THREE.Mesh[]).map((part) => {
+    const layer = new THREE.InstancedMesh(part.geometry, part.material, most);
+    layer.name = part.name;
+    layer.castShadow = true;
+    layer.frustumCulled = false;
+    layer.count = 0;
+    return layer;
+  });
 }
 
 /** Gives every face a texture position by looking at it straight on, so patterns keep one size everywhere. */

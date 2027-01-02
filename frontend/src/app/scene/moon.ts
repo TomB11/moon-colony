@@ -3,7 +3,8 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ModelKit, bar, box, cylinder } from './kit';
 import { CONCRETE_DARK, GOLD_FOIL, REGOLITH, REGOLITH_DARK, STEEL, STEEL_DARK, WHITE_PAINT } from './palette';
 import { EARTH_TURN } from './sky';
-import { craterProfile, regolith, seeded } from './textures';
+import { seeded } from './seeded';
+import { craterProfile, regolith } from './textures';
 
 /** The Moon is drawn much smaller than it is, so its curve and the sky fit in the picture. */
 export const MOON_RADIUS = 270;

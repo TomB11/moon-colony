@@ -11,6 +11,8 @@ import { Landing, Shot } from './landing';
 import { addLight } from './light';
 import { MOON_RADIUS, createMoon } from './moon';
 import { ReachMarks } from './reach-marks';
+import { Crossings } from './streets';
+import { MOST_VEHICLES, Traffic } from './traffic';
 import { Sky } from './sky';
 
 const FIELD_OF_VIEW = 28;
@@ -59,13 +61,17 @@ export class MoonScene {
 
   private readonly sky = new Sky();
   private readonly dome = new Dome();
+  private readonly crossings = new Crossings();
   private readonly colonists = new Colonists();
+  private readonly traffic = new Traffic(this.crossings);
   private readonly town = new THREE.Group();
   private readonly standing = new Map<string, Standing>();
   private readonly cursor = createCursor();
   private readonly reach = new ReachMarks();
 
   private grid = 0;
+  /** How fast people and vehicles move; nothing for a pause. */
+  private pace = 1;
   private zoom = 1;
   private landing: Landing | null = null;
   private menu = false;
@@ -84,7 +90,7 @@ export class MoonScene {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.castShadows(addLight(this.renderer, this.scene));
 
-    this.scene.add(this.sky.object, createMoon(), this.dome.object, this.colonists.object);
+    this.scene.add(this.sky.object, createMoon(), this.dome.object, this.colonists.object, this.traffic.object);
     this.scene.add(this.town, this.reach.object, this.cursor);
 
     this.controls = new OrbitControls(this.camera, canvas);
@@ -138,7 +144,18 @@ export class MoonScene {
       });
     }
     this.colonists.show(colonists, this.grid);
+    this.traffic.show(buildings, this.narrow ? MOST_VEHICLES / 2 : MOST_VEHICLES);
     setPower(powered);
+  }
+
+  /** Life in the streets speeds up less than the days do, so it stays calm to watch. */
+  setPace(speed: number): void {
+    this.pace = speed && 1 + (speed - 1) * 0.2;
+  }
+
+  /** Small screens show fewer people and vehicles. */
+  private get narrow(): boolean {
+    return this.canvas.clientWidth < 760;
   }
 
   /** Takes the lower level of an upgraded building away at once, so the new one grows out of it. */
@@ -162,6 +179,7 @@ export class MoonScene {
     }
     this.standing.clear();
     this.colonists.show(0, grid);
+    this.traffic.show([], 0);
     this.grid = 0;
     this.controls.enabled = false;
     setPower(true);
@@ -370,7 +388,9 @@ export class MoonScene {
     this.landing?.update(delta);
     this.dome.update(delta);
     this.updateTown(delta, this.calm ? 0 : time);
-    this.colonists.update(this.calm ? 0 : delta, this.calm ? 0 : time);
+    const walked = this.calm ? 0 : delta * this.pace;
+    this.colonists.update(walked, this.calm ? 0 : time);
+    this.traffic.update(walked);
     this.cursor.scale.setScalar(this.calm ? 1 : 1 + 0.025 * Math.sin(time * 5));
     this.makeRoom(delta);
     this.updateCamera();

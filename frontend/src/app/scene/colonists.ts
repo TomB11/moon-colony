@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLOT_SIZE, STREET_DEPTH } from './dome';
 import { ball, cylinder, material } from './kit';
-import { seeded } from './textures';
+import { seeded } from './seeded';
 
 const MOST_SHOWN = 48;
 const SPEED = 0.34;
